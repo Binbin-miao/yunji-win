@@ -1,5 +1,5 @@
 import type { ConnectedDevice, DeviceState, StateReadResult, Transport } from './types'
-import { DEVICE_MODELS, findModel } from '../data/devices'
+import { ALL_CAPS, DEVICE_MODELS, capsOf, findModel, type DeviceCaps } from '../data/devices'
 import {
   CMD,
   PAYLOAD_LEN,
@@ -7,6 +7,7 @@ import {
   balanceWriteFrames,
   buildPayload,
   commitFrame,
+  decodeMicRaw,
   filterWriteFrame,
   gainWriteFrame,
   isResponseFor,
@@ -31,6 +32,8 @@ const IO_TIMEOUT = 900
 const MAX_RETRY = 2
 /** 与桌面版 set_vol 的 10ms 间隔一致 */
 const WRITE_GAP = 10
+/** 机型不支持某参数时的写入错误 */
+const UNSUPPORTED_MSG = '此机型不支持该参数'
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
@@ -42,6 +45,10 @@ export class WebHidTransport implements Transport {
   private queue: Promise<unknown> = Promise.resolve()
   /** 灯光「开」命中的编码值，探测成功后本会话复用 */
   private ledOnValue: number | null = null
+  /** 当前连接机型的能力集；未知型号按全能力处理 */
+  private caps: DeviceCaps = ALL_CAPS
+  /** 当前连接机型的麦克风回读半档是否向上取整 */
+  private micRoundHalfUp = false
   private readonly onReport = (ev: HIDInputReportEvent) => {
     this.inbox.push(new Uint8Array(ev.data.buffer, ev.data.byteOffset, ev.data.byteLength))
   }
@@ -55,7 +62,11 @@ export class WebHidTransport implements Transport {
       throw new TransportError('当前浏览器不支持 WebHID，请改用 Chrome 或 Edge 113+ 桌面版', 'connect')
     }
     const picked = await navigator.hid!.requestDevice({
-      filters: DEVICE_MODELS.map(m => ({ vendorId: m.vendorId, productId: m.productId })),
+      // 只放浏览器通道支持的机型；旋润走厂商控制传输，不列入过滤器
+      filters: DEVICE_MODELS.filter(m => m.webSupported).map(m => ({
+        vendorId: m.vendorId,
+        productId: m.productId,
+      })),
     })
     if (!picked.length) throw new TransportError('没有选择设备', 'connect')
 
@@ -64,12 +75,16 @@ export class WebHidTransport implements Transport {
     device.addEventListener('inputreport', this.onReport)
     this.device = device
 
+    const model = findModel(device.vendorId, device.productId)
+    this.caps = capsOf(model)
+    this.micRoundHalfUp = model?.micRoundHalfUp === true
+
     return {
       kind: this.kind,
       name: device.productName || '未知设备',
       vendorId: device.vendorId,
       productId: device.productId,
-      model: findModel(device.vendorId, device.productId),
+      model,
     }
   }
 
@@ -80,6 +95,8 @@ export class WebHidTransport implements Transport {
     } finally {
       this.device = null
       this.inbox = []
+      this.caps = ALL_CAPS
+      this.micRoundHalfUp = false
     }
   }
 
@@ -168,7 +185,7 @@ export class WebHidTransport implements Transport {
   }
 
   private async readMic(): Promise<number> {
-    return Math.round(le16(await this.sendAndWait(CMD.mic), 3) / 256)
+    return decodeMicRaw(le16(await this.sendAndWait(CMD.mic), 3), this.micRoundHalfUp)
   }
 
   private async readFilter(): Promise<number> {
@@ -208,13 +225,15 @@ export class WebHidTransport implements Transport {
         }
       }
 
+      // 固件与音量所有机型都读
       const firmware = await safe('firmware', '(读取失败)', () => this.readFirmware())
       const volume = await safe('volume', 0, () => this.readVolume())
-      const mic = await safe('mic', 0, () => this.readMic())
-      const filter = await safe('filter', 0, () => this.readFilter())
-      const gain = await safe('gain', 0, () => this.readGain())
-      const led = await safe('led', false, () => this.readLed())
-      const balance = await safe('balance', 0, () => this.readBalance())
+      // 其余参数仅在机型支持时发读命令；不支持的直接填默认值，不记入 failed
+      const mic = this.caps.mic ? await safe('mic', 0, () => this.readMic()) : 0
+      const filter = this.caps.filter ? await safe('filter', 0, () => this.readFilter()) : 0
+      const gain = this.caps.gain ? await safe('gain', 0, () => this.readGain()) : 0
+      const led = this.caps.led ? await safe('led', false, () => this.readLed()) : false
+      const balance = this.caps.balance ? await safe('balance', 0, () => this.readBalance()) : 0
 
       return { state: { firmware, volume, mic, filter, gain, led, balance }, failed }
     })
@@ -234,6 +253,7 @@ export class WebHidTransport implements Transport {
   }
 
   setMic(raw: number): Promise<number> {
+    if (!this.caps.mic) return Promise.reject(new TransportError(UNSUPPORTED_MSG, 'write'))
     return this.enqueue(async () => {
       await this.writeWithCommit(micWriteFrame(raw))
       return this.readUntil(() => this.readMic(), raw)
@@ -241,6 +261,7 @@ export class WebHidTransport implements Transport {
   }
 
   setFilter(mode: number): Promise<number> {
+    if (!this.caps.filter) return Promise.reject(new TransportError(UNSUPPORTED_MSG, 'write'))
     return this.enqueue(async () => {
       await this.sendRaw(filterWriteFrame(mode))
       return this.readUntil(() => this.readFilter(), mode)
@@ -248,6 +269,7 @@ export class WebHidTransport implements Transport {
   }
 
   setGain(level: number): Promise<number> {
+    if (!this.caps.gain) return Promise.reject(new TransportError(UNSUPPORTED_MSG, 'write'))
     return this.enqueue(async () => {
       await this.sendRaw(gainWriteFrame(level))
       return this.readUntil(() => this.readGain(), level)
@@ -255,6 +277,7 @@ export class WebHidTransport implements Transport {
   }
 
   setLed(on: boolean): Promise<boolean> {
+    if (!this.caps.led) return Promise.reject(new TransportError(UNSUPPORTED_MSG, 'write'))
     return this.enqueue(async () => {
       // 与桌面版一致：只发 01 18 01 <value>，不补提交
       // 手机 App 能调但桌面版偶尔调不动，说明「开」的编码并非固定为 1，
@@ -279,6 +302,7 @@ export class WebHidTransport implements Transport {
   }
 
   setBalance(raw: number): Promise<number> {
+    if (!this.caps.balance) return Promise.reject(new TransportError(UNSUPPORTED_MSG, 'write'))
     return this.enqueue(async () => {
       for (const frame of balanceWriteFrames(raw)) await this.sendRaw(frame)
       return this.readUntil(() => this.readBalance(), raw)

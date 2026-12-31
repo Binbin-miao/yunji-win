@@ -36,6 +36,13 @@ export const COPY = {
   supported: '浏览器可直连',
   unsupported: '请用桌面版',
 
+  // ---------- 参数分组标题 ----------
+  groupVolume: '音量',
+  groupVolumeMic: '音量与麦克风',
+  groupVolumeChannel: '音量与声道',
+  groupOutput: '输出模式与设备状态',
+  groupDevice: '设备状态',
+
   // ---------- 参数 ----------
   param: {
     firmware: { label: '固件版本', hint: '设备当前固件，与官方 App 一致' },

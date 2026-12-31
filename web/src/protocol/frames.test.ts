@@ -5,6 +5,7 @@ import {
   balanceWriteFrames,
   buildPayload,
   commitFrame,
+  decodeMicRaw,
   filterWriteFrame,
   gainWriteFrame,
   isResponseFor,
@@ -91,5 +92,37 @@ describe('响应识别', () => {
   it('小端读取带符号数', () => {
     expect(le16(new Uint8Array([0x00, 0x12]), 0)).toBe(0x1200)
     expect(le16(new Uint8Array([0x00, 0xf4]), 0)).toBe(-3072)
+  })
+})
+
+describe('麦克风回读半档解码', () => {
+  it('非半档值两种模式都向下取整', () => {
+    expect(decodeMicRaw(-7808, false)).toBe(-31)
+    expect(decodeMicRaw(7680, true)).toBe(30)
+    expect(decodeMicRaw(-3072, true)).toBe(-12)
+  })
+
+  it('半档且低字节为 0x80 时，仅 roundHalfUp 模式向上取整', () => {
+    expect(decodeMicRaw(128, true)).toBe(1)
+    expect(decodeMicRaw(-128, true)).toBe(0)
+    expect(decodeMicRaw(384, true)).toBe(2)
+    expect(decodeMicRaw(-384, true)).toBe(-1)
+    expect(decodeMicRaw(-7808, true)).toBe(-31)
+  })
+
+  it('roundHalfUp 为假时半档仍向下取整', () => {
+    expect(decodeMicRaw(128, false)).toBe(0)
+    expect(decodeMicRaw(384, false)).toBe(1)
+    expect(decodeMicRaw(-128, false)).toBe(-1)
+  })
+
+  it('超出 ±30×256 的半档值不向上取整', () => {
+    expect(decodeMicRaw(7808, true)).toBe(30)
+    expect(decodeMicRaw(-7808, true)).toBe(-31)
+  })
+
+  it('低字节不是 0x80 时即使取整模式也向下取整', () => {
+    expect(decodeMicRaw(-300, true)).toBe(-2)
+    expect(decodeMicRaw(300, true)).toBe(1)
   })
 })

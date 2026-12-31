@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>云姬电脑版下载 | 云姬 Windows 版（非官方开源移植）— Type-C 解码耳放 EQ 调音工具</title>
-<meta name="description" content="云姬电脑版（云姬 Windows 版）下载：非官方开源移植工具，让云姬小尾巴 / 解码耳放在电脑上也能调音。支持 TTGK、旋润双品牌协议，内置 8 段参数均衡器 ProEQ、简易均衡器 EZEQ、DAC 硬件音量、麦克风增益、声道平衡、5 档数字滤波器切换；TTGK 设备免驱即插即用。">
-<meta name="keywords" content="云姬电脑版,云姬Windows版,云姬PC版,云姬电脑端,云姬下载,云姬设置电脑版,小尾巴调音软件,解码耳放调音,USB DAC EQ 软件,参数均衡器,TTGK,旋润,YunjiSettings,yunji-win">
+<title>云姬电脑版下载 | 云姬 Windows 版（非官方开源移植）v2.0.0 Rust 重写 — Type-C 解码耳放 EQ 调音工具</title>
+<meta name="description" content="云姬电脑版（云姬 Windows 版）下载：非官方开源移植工具，让云姬小尾巴 / 解码耳放在电脑上也能调音。v2.0.0 为 Rust 重写版单文件原生程序，免安装、无 Python 依赖。支持 TTGK、旋润双品牌 9 款机型，内置 8 段参数均衡器 ProEQ、简易均衡器 EZEQ、DAC 硬件音量、麦克风增益、声道平衡、5 档数字滤波器切换；TTGK 设备免驱即插即用。">
+<meta name="keywords" content="云姬电脑版,云姬Windows版,云姬PC版,云姬电脑端,云姬下载,云姬设置电脑版,小尾巴调音软件,解码耳放调音,USB DAC EQ 软件,参数均衡器,TTGK,旋润,YunjiSettings,yunji-win,Rust 重写,v2.0.0,云姬电脑版 Rust 版">
 <meta name="author" content="宾宾">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://binbin-miao.github.io/yunji-win/">
@@ -29,11 +29,11 @@
   "operatingSystem": "Windows 10, Windows 11",
   "applicationCategory": "MultimediaApplication",
   "applicationSubCategory": "音频设备配置工具",
-  "softwareVersion": "1.7.5",
+  "softwareVersion": "2.0.0",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "inLanguage": "zh-CN",
-  "description": "云姬电脑版是非官方的开源 Windows 移植工具，用于在电脑上调节 Type-C 音频解码耳放（小尾巴）的硬件参数与 EQ：8 段参数均衡器 ProEQ、简易均衡器 EZEQ、DAC 音量、麦克风增益、声道平衡、数字滤波器、LED 与增益档位。支持 TTGK 与旋润双品牌协议。",
+  "description": "云姬电脑版是非官方的开源 Windows 移植工具，用于在电脑上调节 Type-C 音频解码耳放（小尾巴）的硬件参数与 EQ：8 段参数均衡器 ProEQ、简易均衡器 EZEQ、DAC 音量、麦克风增益、声道平衡、数字滤波器、LED 与增益档位。v2.0.0 为 Rust 重写版单文件原生程序，免安装、无 Python 依赖，界面按机型能力自适应。支持 TTGK 与旋润双品牌协议。",
   "downloadUrl": "https://github.com/Binbin-miao/yunji-win/releases/latest",
   "codeRepository": "https://github.com/Binbin-miao/yunji-win",
   "url": "https://binbin-miao.github.io/yunji-win/",
@@ -98,13 +98,13 @@
   <div class="wrap">
     <img class="logo" src="https://raw.githubusercontent.com/Binbin-miao/yunji-win/main/app/assets/icons/ic_launcher.png" alt="云姬电脑版 图标">
     <h1>云姬电脑版 · Windows 端</h1>
-    <p class="sub">让 <strong>云姬小尾巴 / Type-C 解码耳放</strong>在电脑上也能自由调音 —— 8 段参数均衡器、DAC 硬件音量、麦克风增益、声道平衡、数字滤波器切换，一次配齐。</p>
+    <p class="sub">让 <strong>云姬小尾巴 / Type-C 解码耳放</strong>在电脑上也能自由调音 —— 8 段参数均衡器、DAC 硬件音量、麦克风增益、声道平衡、数字滤波器切换，一次配齐。v2.0.0 起为<strong>纯 Rust 重写</strong>，单文件免安装，双击即用。</p>
     <div class="badges">
       <span>Windows 10 / 11</span>
       <span>免安装绿色版</span>
       <span>TTGK 免驱直通</span>
       <span>MIT 开源</span>
-      <span>v1.7.5</span>
+      <span>v2.0.0 · Rust 重写</span>
     </div>
     <div class="btns">
       <a class="btn" href="https://github.com/Binbin-miao/yunji-win/releases/latest">⬇ 下载云姬电脑版</a>
@@ -127,6 +127,10 @@
 
   <h2>核心功能</h2>
   <div class="grid">
+    <div class="card">
+      <h3>🦀 纯 Rust 重写</h3>
+      <p>v2.0.0 以纯 Rust + egui 重写，单 exe 无 Python / Qt 依赖，启动更快，解压即用；源码在仓库 <code>rust/</code> 目录。</p>
+    </div>
     <div class="card">
       <h3>🎚️ 参数均衡器 ProEQ</h3>
       <p>8 段双二阶（Biquad）峰值均衡，实时频响曲线拟合，可逐段调整频率、Q 值与增益，一键写入硬件 DSP 并生效。</p>
@@ -155,9 +159,10 @@
 
   <h2>支持设备</h2>
   <ul>
-    <li><strong>TTGK 阵营</strong>：凌云剑、Q25 等（CB1200 / CB5100 架构）—— USB HID 中断传输，Windows 原生免驱。</li>
-    <li><strong>旋润阵营</strong>：YUNJI43198PRO、YUNJI43198ULTRA、You Got Me 等 —— USB 控制传输。</li>
+    <li><strong>TTGK 阵营</strong>：凌云剑、青云剑、云中剑、Q25、S03 等（CB1200 / CB5100 架构）—— USB HID 中断传输，Windows 原生免驱；另有测试型号 <code>#TEST_DEVICE#</code>。</li>
+    <li><strong>旋润阵营</strong>：YUNJI43198PRO、YUNJI43198ULTRA、You Got Me 等 —— USB 控制传输（芯片 43198）。</li>
   </ul>
+  <p>共 9 款机型，界面按机型能力自动显示 / 隐藏设置项：Q25、S03、云中剑只显示音量、麦克风、EQ 与固件。</p>
   <p>若你的设备不在列表内，欢迎在 <a href="https://github.com/Binbin-miao/yunji-win/issues">Issues</a> 提交设备信息协助适配。</p>
 
   <h2>界面预览</h2>
@@ -167,11 +172,18 @@
 
   <h2>下载与安装</h2>
   <ol>
-    <li>前往 <a href="https://github.com/Binbin-miao/yunji-win/releases/latest">Releases 发布页</a> 下载 <code>YunjiSettings-v1.7.5-win64.zip</code>。</li>
-    <li>解压到任意目录（建议使用英文路径）。</li>
-    <li>双击 <code>YunjiSettings.exe</code> 运行，无需安装 Python 或任何驱动。</li>
+    <li>前往 <a href="https://github.com/Binbin-miao/yunji-win/releases/latest">Releases 发布页</a> 下载 <code>YunjiSettings-v2.0.0-win64.zip</code>（Rust 重写版）。</li>
+    <li>解压到任意目录（建议使用英文路径），得到 <code>YunjiSettings/YunjiSettings.exe</code> 单文件。</li>
+    <li>双击 <code>YunjiSettings.exe</code> 运行，无需安装 Python、Qt 或任何驱动。</li>
   </ol>
-  <h3>从源码运行</h3>
+  <p>旧 Python 版 <code>v1.7.6.2</code> 仍保留在历史 Release 中，可按需下载。</p>
+  <h3>从源码运行（Rust 版）</h3>
+  <pre><code>git clone https://github.com/Binbin-miao/yunji-win.git
+cd yunji-win/rust
+cargo build --release
+target\release\YunjiSettings.exe</code></pre>
+  <p>需要 Rust stable 工具链，Windows 10 / 11 x64。</p>
+  <h3>从源码运行（旧 Python 版 v1.7.6.2）</h3>
   <pre><code>git clone https://github.com/Binbin-miao/yunji-win.git
 cd yunji-win
 pip install -r requirements.txt
@@ -182,6 +194,8 @@ python app/main.py</code></pre>
   <p>不是。本项目是独立开发者出于学习与跨平台便利性所做的<strong>非官方开源移植</strong>，与任何音频硬件品牌官方均无商业合作或授权关系，相关商标归原权利人所有。</p>
   <h3>需要安装驱动吗？</h3>
   <p>TTGK 阵营设备使用 Windows 原生 HID 驱动，无需额外安装；旋润阵营设备如未识别，可参考仓库 README 中的驱动说明。</p>
+  <h3>Rust 版和 Python 版什么关系？</h3>
+  <p>Rust 版 <strong>v2.0.0</strong> 是目前的推荐版本：纯 Rust 重写的单文件原生程序，对齐安卓 2.1 的 9 款机型与能力模型，并采用全新界面；旧 Python 版 <strong>v1.7.6.2</strong> 继续保留在仓库与历史 Release 中，供参考与对照。</p>
   <h3>会修改我的设备固件吗？</h3>
   <p>软件只会按你的操作读写设备的可配置参数（音量、EQ、滤波等），不会刷写固件。所有写入操作都需要你主动点击保存。</p>
 

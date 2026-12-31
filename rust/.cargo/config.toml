@@ -1,0 +1,3 @@
+# 静态链接 C 运行库：发布的 exe 自带运行库，不依赖 VCRUNTIME140.dll / VC++ 可再发行包。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

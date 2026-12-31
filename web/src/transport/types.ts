@@ -19,9 +19,9 @@ export interface ConnectedDevice {
 /** 设备当前状态。数值为设备原始值，显示换算见 domain/params.ts */
 export interface DeviceState {
   firmware: string
-  /** DAC 原始值；cb5100 为 −60..0，cb1200 为 −8..+4 */
+  /** DAC 原始值；cb5100 为 −60..0，cb1200 为 −8..+4，43198 为 0..60 */
   volume: number
-  /** 原始值 −30..30，显示时 +30 */
+  /** 原始值 −30..30；回读半档解码见 protocol/frames.ts 的 decodeMicRaw */
   mic: number
   /** 滤波器模式编号 */
   filter: number

@@ -9,6 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows%2010%2F11-brightgreen.svg)]()
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)]()
+[![Rust: 2.0.0](https://img.shields.io/badge/Rust-2.0.0-orange.svg)]()
 
 ---
 
@@ -25,6 +26,17 @@
 - **DAC 与硬件参数精细调节**：硬件音量、声道平衡、麦克风电平、高低增益、滤波器类型、LED 开关。
 - **设备热插拔自动侦测**：即插即认，状态自动同步。
 - **开源合规与中性设计**：本仓库完全剔除原厂商业资源与专有位图，提供自研中性数据并支持用户外部资源覆盖。
+
+### 🦀 Rust 重写版 v2.0.0（推荐）
+
+2027-01-01 发布的 **v2.0.0** 是本项目的 **Rust 重写版**，源码位于 [`rust/`](rust/) 目录（MIT，作者宾宾），也是目前推荐的版本：
+
+- **纯 Rust + egui 单 exe**：界面与协议全部用 Rust 实现，产物为静态链接 CRT 的单个 `YunjiSettings.exe`，**不依赖 Python、Qt 或任何运行库**，Windows 10 / 11 解压即用。
+- **对齐安卓 2.1 的机型与能力模型**：内置 9 款设备描述符（TTGK 6 款 + 旋润 3 款，含新增的 S03），界面按设备描述符能力自适应，只展示该机型真正支持的设置项。
+- **全新界面**：灰阶色板、圆角设备卡与自研中性设备插画、线性操作图标；麦克风半档读回向上取整，S03 的 ProEQ 恢复出厂套用 8 段重置模板。
+- **资源全部自研中性**：内嵌图标、预设与设备插画均为自研中性数据，同时支持 `%APPDATA%\YunjiSettings\assets-override\` 外部覆盖。
+- **下载**：在 [Releases](https://github.com/Binbin-miao/yunji-win/releases) 下载 `YunjiSettings-v2.0.0-win64.zip`，解压后运行 `YunjiSettings/YunjiSettings.exe`。
+- **旧版保留**：Python 版 **v1.7.6.2** 仍保留在仓库根目录（`app/`）与历史 Release 中，可继续使用或用于对照。
 
 ### 调音相关特性
 
@@ -68,23 +80,29 @@
 
 ## 🎧 支持硬件
 
-与官方 v1.7.6 的机型列表保持一致，共 8 款：
+以下机型表对齐安卓 2.1，共 9 款（TTGK 阵营 6 款 + 旋润阵营 3 款）：
 
-| 品牌 / 协议阵营 | 型号 | VID / PID | 通信方式 | 驱动要求 |
-| :--- | :--- | :--- | :--- | :--- |
-| **TTGK** | 凌云剑 | `13058` / `17388` | USB HID 中断传输 | **Windows 原生免驱** |
-| **TTGK** | 青云剑 | `13058` / `17169` | USB HID 中断传输 | **Windows 原生免驱** |
-| **TTGK** | 云中剑 | `13058` / `4678` | USB HID 中断传输 | **Windows 原生免驱** |
-| **TTGK** | Q25 | `13058` / `4687` | USB HID 中断传输 | **Windows 原生免驱** |
-| **旋润** | You Got Me | `12230` / `61691` | USB 控制传输 | WinUSB / libusb |
-| **旋润** | YUNJI43198PRO | `12230` / `61692` | USB 控制传输 | WinUSB / libusb |
-| **旋润** | YUNJI43198ULTRA | `12230` / `61693` | USB 控制传输 | WinUSB / libusb |
+| 品牌 / 协议阵营 | 型号 | VID / PID | 通信方式 | 驱动要求 | 芯片 / 备注 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **TTGK** | 凌云剑 | `13058` / `17388` | USB HID 中断传输 | **Windows 原生免驱** | `cb5100` |
+| **TTGK** | 青云剑 | `13058` / `17169` | USB HID 中断传输 | **Windows 原生免驱** | `cb5100` |
+| **TTGK** | Q25 | `13058` / `4687` | USB HID 中断传输 | **Windows 原生免驱** | `cb1200` |
+| **TTGK** | S03 | `13058` / `49685` | USB HID 中断传输 | **Windows 原生免驱** | `cb1200`，描述符版本 2（新增） |
+| **TTGK** | 云中剑 | `13058` / `4678` | USB HID 中断传输 | **Windows 原生免驱** | `cb1200` |
+| **TTGK** | `#TEST_DEVICE#` | `13058` / `17377` | USB HID 中断传输 | **Windows 原生免驱** | `cb5100`，测试型号 |
+| **旋润** | You Got Me | `12230` / `61691` | USB 控制传输 | WinUSB / libusb | 芯片 43198 |
+| **旋润** | YUNJI43198PRO | `12230` / `61692` | USB 控制传输 | WinUSB / libusb | 芯片 43198 |
+| **旋润** | YUNJI43198ULTRA | `12230` / `61693` | USB 控制传输 | WinUSB / libusb | 芯片 43198 |
 
-> TTGK 阵营均为 CB1200 / CB5100 架构，支持 8 段硬件 EQ、增益、滤波、LED、声道平衡、麦克风。
-> 旋润阵营支持硬件音量、平衡、增益、5 档滤波、LED、防爆音。
+> **Rust 版 v2.0.0** 按安卓 2.1 的设备描述符完整支持以上 9 款，并按机型区分能力：
+> - `cb5100` 的 `#TEST_DEVICE#`（测试型号）、凌云剑、青云剑：音量、麦克风、声道平衡、高增益、LED + 滤波器 / EZEQ / ProEQ；
+> - Q25、S03、云中剑：只有音量、麦克风 + EZEQ / ProEQ（无声道平衡、高增益、LED 与滤波器）；S03 另有「厂商预设」入口（点击提示该功能将在后续版本开放）；
+> - 旋润 3 款（43198）：音量、声道平衡、增益、滤波器、LED、防插拔噪音，无麦克风与 EQ。
+>
+> **旧 Python 版 v1.7.6.2** 的产品表仍为 8 款（未收录 S03），且界面未按机型能力收窄，各页签固定显示全部设置项。
 
 **你的设备不在列表里？** 协议选择只由 VID 决定、与 PID 无关，所以同厂商的新型号通常
-把 PID 加进产品表即可使用，无需改代码 —— 见[设备适配指南](docs/设备适配.md)。
+把 PID 加进产品表即可使用，无需改代码；安卓 2.1 起界面显示项由设备描述符的能力字段决定，新机型还可在 `assets-override/product-list/device-descriptors.json` 补充描述符 —— 见[设备适配指南](docs/设备适配.md)。
 
 ---
 
@@ -92,12 +110,26 @@
 
 ### 方式一：下载开箱即用的 Release 版本（推荐）
 
-前往 [GitHub Releases](https://github.com/Binbin-miao/yunji-win/releases) 页面，下载最新的 `YunjiSettings-v1.7.6.2-win64.zip`，解压后双击运行 `YunjiSettings.exe` 即可使用。
+前往 [GitHub Releases](https://github.com/Binbin-miao/yunji-win/releases) 页面，下载最新 Release 的 `YunjiSettings-v2.0.0-win64.zip`（Rust 重写版），解压得到 `YunjiSettings/YunjiSettings.exe` 单文件，双击即可运行 —— 无需 Python、Qt 或任何运行库。
 
-> 版本号规则：主体版本对应官方安卓版版本；若仅有移植版自身修订，则追加 `.N`（如 `1.7.6.1`）。
+> 旧 Python 版仍可在 `v1.7.6.2` 的 Release 下载。
+> 版本号规则：Rust 重写版使用独立版本线 `v2.0.0`；旧 Python 版的主体版本对应官方安卓版版本，若仅有移植版自身修订则追加 `.N`（如 `1.7.6.1`）。
 
+### 方式二：Rust 源码构建（需 Rust stable 工具链）
 
-### 方式二：从源码运行
+```bash
+# 1. 克隆本仓库
+git clone https://github.com/Binbin-miao/yunji-win.git
+cd yunji-win/rust
+
+# 2. 构建并运行
+cargo build --release
+target\release\YunjiSettings.exe
+```
+
+仓库 `.cargo/config.toml` 已启用 `+crt-static`，产物为静态链接 CRT 的单个可执行文件，无外部运行库依赖。
+
+### 方式三：Python 源码运行（旧版）
 
 要求 Python 3.10 及以上环境：
 
@@ -113,15 +145,15 @@ pip install -r requirements.txt
 python app/main.py
 ```
 
-### 方式三：网页版（免安装，浏览器直连）
+### 方式四：网页版（免安装，浏览器直连）
 
 打开 <https://binbin-miao.github.io/yunji-win/web/>，点「连接真机」，在浏览器弹窗里选中音频设备即可 —— 不下载、不安装、不装驱动。
 
 | 项目 | 说明 |
 | :--- | :--- |
 | 浏览器要求 | **桌面版** Chrome / Edge 113+（依赖 WebHID）。手机浏览器没有这个能力，页面只会显示一句「请用电脑打开」 |
-| 支持机型 | TTGK 阵营 4 款（凌云剑 / 青云剑 / 云中剑 / Q25）。旋润 3 款走厂商控制传输，浏览器无法发起，请用桌面版 |
-| 可调功能 | 音量 / 麦克风 / 声道平衡 / 滤波器 / 增益；8 段 EQ 曲线拖拽编辑与写入硬件；预设；四种格式导入与拟合；目标曲线对比 |
+| 支持机型 | TTGK 阵营 6 款（凌云剑 / 青云剑 / 云中剑 / Q25 / S03 / `#TEST_DEVICE#`）。旋润 3 款走厂商控制传输，浏览器无法发起，请用桌面版 |
+| 可调功能 | 按机型能力自动显示/隐藏（Q25 / S03 / 云中剑只显示音量、麦克风、EQ 与固件）；音量 / 麦克风 / 声道平衡 / 滤波器 / 增益；8 段 EQ 曲线拖拽编辑与写入硬件；预设；四种格式导入与拟合；目标曲线对比 |
 | 与桌面版的差别 | 指示灯在浏览器通道只读；旁通 / A-B 对比、导出分享图暂未移植 |
 | 源码 | [`web/`](web/)（Vite + React + TypeScript），协议细节见 [`docs/web-hid-framing.md`](docs/web-hid-framing.md) |
 
@@ -131,7 +163,7 @@ python app/main.py
 
 ## 🛠️ 打包独立 EXE
 
-本项目支持使用 `PyInstaller` 打包为免安装的单目录/单文件程序：
+当前推荐的 Rust 版直接 `cargo build --release` 即可产出单文件；以下为旧 Python 版使用 `PyInstaller` 打包为免安装的单目录/单文件程序的步骤：
 
 ```bash
 pip install pyinstaller
@@ -211,7 +243,10 @@ python tests/run_all.py --smoke  # 仅 GUI 冒烟
 TTGK 阵营设备使用 Windows 原生 HID 驱动，**无需额外安装任何驱动**，插上即用；旋润阵营设备基于 USB 控制传输，若未识别可参考本文档上方的驱动说明。
 
 **Q：云姬电脑版支持哪些设备？**
-与官方 v1.7.6 一致，共 8 款：TTGK 阵营的**凌云剑、青云剑、云中剑、Q25**，旋润阵营的 **You Got Me、YUNJI43198PRO、YUNJI43198ULTRA**（另有测试型号「测试双43」标记为不可用）。若你的设备未在列表内，欢迎在 [Issues](https://github.com/Binbin-miao/yunji-win/issues) 提交设备信息协助适配，或参考[设备适配指南](docs/设备适配.md)自行添加。
+共 9 款（对齐安卓 2.1 机型表）：TTGK 阵营的**凌云剑、青云剑、云中剑、Q25、S03**（USB HID，Windows 原生免驱），旋润阵营的 **You Got Me、YUNJI43198PRO、YUNJI43198ULTRA**（USB 控制传输）；另有测试型号 `#TEST_DEVICE#`。Rust 版 v2.0.0 会按机型能力显示对应设置项。若你的设备未在列表内，欢迎在 [Issues](https://github.com/Binbin-miao/yunji-win/issues) 提交设备信息协助适配，或参考[设备适配指南](docs/设备适配.md)自行添加。
+
+**Q：Rust 版和 Python 版有什么区别？**
+Rust 版 **v2.0.0** 是单文件原生程序，不依赖 Python / Qt，启动更快，对齐安卓 2.1 的设备表（9 款）与能力模型，并采用全新界面，是目前的推荐版本；Python 版 **v1.7.6.2** 保留在仓库 `app/` 与历史 Release 中，供参考与对照。
 
 **Q：设备列表显示「已连接」，但点进去提示「获取设备信息失败」？**
 说明 libusb 能枚举到设备，但厂商控制传输没成功。现在页面会直接显示**具体原因**并提供「重试连接」按钮，可按提示处理：
@@ -265,7 +300,7 @@ PID 仅用于在产品表里查显示名与图标。所以同厂商的新型号�
 一致。本项目复刻了设备端的 8 段双二阶滤波器计算方式（固定 96 kHz 基准采样率、Q30 定点量化），并已在真机上完成读写与提交验证，参数与手机端表现相同。
 
 **Q：可以在 Linux / macOS 上用吗？**
-协议层与 UI 均为 Python 实现，理论上可移植，但目前仅在 Windows 10 / 11 上完成测试与打包。欢迎社区提交跨平台适配 PR。
+目前仅在 Windows 10 / 11 上完成测试与打包：Rust 版的界面与设备通信均依赖 Windows 桌面环境，旧 Python 版则基于 Python + Qt。欢迎社区提交跨平台适配 PR。
 
 ---
 

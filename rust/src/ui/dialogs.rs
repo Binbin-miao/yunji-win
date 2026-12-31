@@ -1,0 +1,1090 @@
+//! 模态对话框（`Dialog` 枚举 + 渲染），对应 ui-spec §1.7 / §3.9。
+//!
+//! App 持有 `Vec<Dialog>` 栈，每帧只渲染栈顶；`show()` 返回 `Option<DialogResult>`，
+//! 由 App 在帧末统一处理（弹栈 / 发动作 / 打开 URL / 复制剪贴板）。
+
+use eframe::egui::{
+    self, Align, Color32, CornerRadius, FontId, Id, Key, Layout, Margin, RichText, ScrollArea,
+    TextEdit,
+};
+
+use super::rich::{self, Block, Inline};
+use super::theme::*;
+use super::util::fmt_args;
+use super::widgets;
+use crate::config::{self, s};
+use crate::usb::base::DeviceEntry;
+
+// ---------------------------------------------------------------------------
+// 数据结构
+// ---------------------------------------------------------------------------
+
+/// 预设槽位显示项。
+#[derive(Clone, Debug, PartialEq)]
+pub struct PresetItem {
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PresetMode {
+    Load,
+    Save,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PresetPurpose {
+    ProEq,
+    Ezeq,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PresetAction {
+    Load,
+    Save,
+}
+
+/// 确认框用途（App 据此执行后续动作）。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfirmPurpose {
+    /// 纯提示（确认仅关闭）
+    None,
+    /// 开启实验性滤波器类型
+    ShelfEnable,
+    /// EZEQ 导入前提醒
+    EzeqImport,
+    /// 加载预设前的确认
+    LoadPreset { purpose: PresetPurpose, slot: usize },
+    /// 删除预设的确认
+    DeletePreset { purpose: PresetPurpose, slot: usize },
+}
+
+/// 文本输入用途。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextInputPurpose {
+    ProEqPresetName { slot: usize },
+    EzeqPresetName { slot: usize },
+}
+
+/// 数值输入用途。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NumberPurpose {
+    ProEqQ(usize),
+    ProEqFreq(usize),
+    ProEqGain(usize),
+    EzeqGain(usize),
+}
+
+/// 导入对话框所属页面。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImportPurpose {
+    ProEq,
+    Ezeq,
+}
+
+/// 对话框清单（ui-spec §3.9）。
+#[derive(Clone, Debug)]
+pub enum Dialog {
+    Policy,
+    Content {
+        title: String,
+        blocks: Vec<Block>,
+    },
+    Confirm {
+        title: String,
+        blocks: Vec<Block>,
+        ok_text: String,
+        cancel_text: String,
+        danger: bool,
+        purpose: ConfirmPurpose,
+    },
+    TextInput {
+        title: String,
+        text: String,
+        error: Option<String>,
+        purpose: TextInputPurpose,
+        focus_pending: bool,
+    },
+    Number {
+        title: String,
+        text: String,
+        min: f64,
+        max: f64,
+        decimals: u32,
+        error: Option<String>,
+        purpose: NumberPurpose,
+    },
+    Preset {
+        mode: PresetMode,
+        items: Vec<Option<PresetItem>>,
+        purpose: PresetPurpose,
+    },
+    Import {
+        title: String,
+        hint: Option<String>,
+        text: String,
+        error: Option<String>,
+        purpose: ImportPurpose,
+        focus_pending: bool,
+    },
+    Text {
+        title: String,
+        text: String,
+    },
+    Help {
+        title: String,
+        content: String,
+        highlights: Vec<(String, String)>,
+    },
+    OpenError {
+        entry: DeviceEntry,
+        msg: String,
+    },
+}
+
+impl Dialog {
+    /// 通用 Content 对话框。
+    pub fn content(title: impl Into<String>, blocks: Vec<Block>) -> Dialog {
+        Dialog::Content {
+            title: title.into(),
+            blocks,
+        }
+    }
+
+    /// 通用 Confirm 对话框（默认按钮文案）。
+    pub fn confirm(title: impl Into<String>, msg: impl Into<String>, purpose: ConfirmPurpose) -> Dialog {
+        Dialog::Confirm {
+            title: title.into(),
+            blocks: vec![Block::P(msg.into())],
+            ok_text: s("text_confirm").to_owned(),
+            cancel_text: s("text_cancel").to_owned(),
+            danger: false,
+            purpose,
+        }
+    }
+
+    /// 文本输入（预设命名）。
+    pub fn text_input(title: impl Into<String>, initial: impl Into<String>, purpose: TextInputPurpose) -> Dialog {
+        Dialog::TextInput {
+            title: title.into(),
+            text: initial.into(),
+            error: None,
+            purpose,
+            focus_pending: true,
+        }
+    }
+
+    /// 数值输入。
+    pub fn number(title: impl Into<String>, initial: f64, min: f64, max: f64, decimals: u32, purpose: NumberPurpose) -> Dialog {
+        let init = fmt_number_edit(initial, decimals);
+        Dialog::Number {
+            title: title.into(),
+            text: init,
+            min,
+            max,
+            decimals,
+            error: None,
+            purpose,
+        }
+    }
+
+    /// 导入文本对话框。
+    pub fn import(hint: Option<String>, purpose: ImportPurpose) -> Dialog {
+        Dialog::Import {
+            title: s("import_title").to_owned(),
+            hint,
+            text: String::new(),
+            error: None,
+            purpose,
+            focus_pending: false,
+        }
+    }
+
+    /// 只读文本（导出 EQ）。
+    pub fn text(title: impl Into<String>, text: impl Into<String>) -> Dialog {
+        Dialog::Text {
+            title: title.into(),
+            text: text.into(),
+        }
+    }
+}
+
+/// 对话框结果（App 帧末处理）。
+#[derive(Clone, Debug)]
+pub enum DialogResult {
+    /// 仅关闭栈顶
+    Close,
+    PolicyAgree,
+    PolicyExit,
+    /// 打开外部链接（不关闭对话框）
+    OpenUrl(String),
+    /// 复制文本到剪贴板（不关闭对话框）
+    CopyText(String),
+    /// 压入新的对话框（保留当前）
+    PushDialog(Box<Dialog>),
+    Confirm {
+        purpose: ConfirmPurpose,
+        ok: bool,
+    },
+    TextInput {
+        purpose: TextInputPurpose,
+        value: Option<String>,
+    },
+    Number {
+        purpose: NumberPurpose,
+        value: Option<f64>,
+    },
+    Preset {
+        purpose: PresetPurpose,
+        mode: PresetMode,
+        slot: usize,
+        action: PresetAction,
+    },
+    Import {
+        purpose: ImportPurpose,
+        text: String,
+    },
+}
+
+/// 编辑框中的数值格式：0 位小数用整数，否则固定小数位。
+fn fmt_number_edit(v: f64, decimals: u32) -> String {
+    if decimals == 0 {
+        format!("{}", v.round() as i64)
+    } else {
+        format!("{:.*}", decimals as usize, v)
+    }
+}
+
+/// 颜色解析失败回退红。
+fn highlight_color(spec: &str) -> Color32 {
+    parse_hex_color(spec, Color32::from_rgb(0xff, 0x00, 0x00))
+}
+
+fn modal_for() -> egui::Modal {
+    egui::Modal::new(Id::new("dialog")).backdrop_color(Color32::from_black_alpha(90))
+}
+
+// ---------------------------------------------------------------------------
+// 入口
+// ---------------------------------------------------------------------------
+
+/// 渲染栈顶对话框；返回需要 App 处理的结果。
+pub fn show(ctx: &egui::Context, d: &mut Dialog) -> Option<DialogResult> {
+    match d {
+        Dialog::Policy => show_policy(ctx),
+        Dialog::Content { title, blocks } => {
+            let title = title.clone();
+            let blocks = blocks.clone();
+            show_content(ctx, &title, &blocks, 620.0)
+        }
+        Dialog::Confirm {
+            title,
+            blocks,
+            ok_text,
+            cancel_text,
+            danger,
+            purpose,
+        } => {
+            let title = title.clone();
+            let blocks = blocks.clone();
+            let ok_text = ok_text.clone();
+            let cancel_text = cancel_text.clone();
+            let danger = *danger;
+            let purpose = *purpose;
+            show_confirm(ctx, &title, &blocks, &ok_text, &cancel_text, danger, purpose)
+        }
+        Dialog::TextInput {
+            title,
+            text,
+            error,
+            purpose,
+            focus_pending,
+        } => {
+            let purpose = *purpose;
+            show_text_input(ctx, title, text, error, purpose, focus_pending)
+        }
+        Dialog::Number {
+            title,
+            text,
+            min,
+            max,
+            decimals,
+            error,
+            purpose,
+        } => {
+            let purpose = *purpose;
+            let (min, max, decimals) = (*min, *max, *decimals);
+            show_number(ctx, title, text, min, max, decimals, error, purpose)
+        }
+        Dialog::Preset { mode, items, purpose } => {
+            let mode = *mode;
+            let purpose = *purpose;
+            show_preset(ctx, mode, items, purpose)
+        }
+        Dialog::Import {
+            title,
+            hint,
+            text,
+            error,
+            purpose,
+            focus_pending,
+        } => {
+            let purpose = *purpose;
+            show_import(ctx, title, hint.as_deref(), text, error, purpose, focus_pending)
+        }
+        Dialog::Text { title, text } => {
+            let title = title.clone();
+            let text = text.clone();
+            show_text(ctx, &title, &text)
+        }
+        Dialog::Help {
+            title,
+            content,
+            highlights,
+        } => {
+            let title = title.clone();
+            let content = content.clone();
+            let highlights = highlights.clone();
+            show_help(ctx, &title, &content, &highlights)
+        }
+        Dialog::OpenError { entry, msg } => {
+            let entry = entry.clone();
+            let msg = msg.clone();
+            show_open_error(ctx, &entry, &msg)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Policy（首启声明）
+// ---------------------------------------------------------------------------
+
+fn policy_blocks() -> Vec<Block> {
+    vec![
+        Block::H("欢迎使用 YunjiSettings Windows Port (Windows 桌面端)".to_owned()),
+        Block::P("感谢使用本项目。在您开始配置您的音频解码设备前，请阅读以下须知：".to_owned()),
+        Block::Bullet(vec![
+            Inline::b("独立开源移植："),
+            Inline::t("本项目为个人开源项目，代码完全独立重写，旨在方便广大 Windows 用户在 PC 端直接调试小尾巴/耳放的硬件参数与 EQ。"),
+        ]),
+        Block::Bullet(vec![
+            Inline::b("非官方声明："),
+            Inline::t("本项目与硬件厂商官方不存在任何商业合作、赞助或技术授权，相关品牌商标归原权利人所有。"),
+        ]),
+        Block::Bullet(vec![
+            Inline::b("免责条款："),
+            Inline::t("软件按 MIT 许可证开源，作者已尽力确保协议读写的安全与稳健，但无法对第三方设备固件差异或不可预见的异常承担连带责任。"),
+        ]),
+        Block::Bullet(vec![
+            Inline::b("开源协作："),
+            Inline::t("如遇到新硬件未识别、调音参数问题，欢迎前往 "),
+            Inline::l("GitHub 仓库", config::GITHUB_URL),
+            Inline::t(" 提交 Issue 与 PR。"),
+        ]),
+        Block::Colored {
+            color: C_ABOUT_SUB,
+            text: "点击“同意并继续”即表示您已阅读并理解上述声明，该提示仅在首次启动时出现。".to_owned(),
+            size: 13.0,
+        },
+    ]
+}
+
+fn show_policy(ctx: &egui::Context) -> Option<DialogResult> {
+    let w = 580.0;
+    let avail_h = ctx.screen_rect().height();
+    let body_h = (420.0_f32 - 122.0).min(avail_h - 160.0).max(120.0);
+    let mut out: Option<DialogResult> = None;
+    let blocks = policy_blocks();
+    // 不可 Esc / 点遮罩关闭：忽略 should_close()
+    let _ = egui::Modal::new(Id::new("dialog"))
+        .backdrop_color(Color32::from_black_alpha(120))
+        .show(ctx, |ui| {
+            ui.set_min_width(w);
+            ui.set_max_width(w);
+            ScrollArea::vertical()
+                .max_height(body_h)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    if let Some(url) = rich::blocks_ui(ui, &blocks) {
+                        out = Some(DialogResult::OpenUrl(url));
+                    }
+                });
+            ui.add_space(10.0);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if widgets::accent_button(ui, "同意并继续").clicked() {
+                    out = Some(DialogResult::PolicyAgree);
+                }
+                if widgets::std_button(ui, "退出程序").clicked() {
+                    out = Some(DialogResult::PolicyExit);
+                }
+            });
+        });
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Content（通用富文本）
+// ---------------------------------------------------------------------------
+
+fn show_content(ctx: &egui::Context, title: &str, blocks: &[Block], width: f32) -> Option<DialogResult> {
+    let avail_h = ctx.screen_rect().height();
+    let body_h = (560.0_f32 - 112.0).min(avail_h - 150.0).max(100.0);
+    let mut out: Option<DialogResult> = None;
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(width);
+        ui.set_max_width(width);
+        ui.label(
+            RichText::new(title)
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(8.0);
+        ScrollArea::vertical()
+            .max_height(body_h)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                if let Some(url) = rich::blocks_ui(ui, blocks) {
+                    out = Some(DialogResult::OpenUrl(url));
+                }
+            });
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_close")).clicked() {
+                out = Some(DialogResult::Close);
+            }
+        });
+    });
+    if out.is_none() && modal.should_close() {
+        return Some(DialogResult::Close);
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Confirm
+// ---------------------------------------------------------------------------
+
+#[allow(clippy::too_many_arguments)]
+fn show_confirm(
+    ctx: &egui::Context,
+    title: &str,
+    blocks: &[Block],
+    ok_text: &str,
+    cancel_text: &str,
+    danger: bool,
+    purpose: ConfirmPurpose,
+) -> Option<DialogResult> {
+    let w = 360.0;
+    let avail_h = ctx.screen_rect().height();
+    let body_h = (avail_h - 220.0).clamp(60.0, 320.0);
+    let mut out: Option<DialogResult> = None;
+    let enter = ctx.input(|i| i.key_pressed(Key::Enter));
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(
+            RichText::new(title)
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(8.0);
+        ScrollArea::vertical()
+            .max_height(body_h)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                if let Some(url) = rich::blocks_ui(ui, blocks) {
+                    out = Some(DialogResult::OpenUrl(url));
+                }
+            });
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let ok_resp = if danger {
+                ui.add(egui::Button::new(
+                    RichText::new(ok_text).size(14.0).color(C_DANGER),
+                ))
+            } else {
+                widgets::std_button(ui, ok_text)
+            };
+            if ok_resp.clicked() {
+                out = Some(DialogResult::Confirm { purpose, ok: true });
+            }
+            if widgets::std_button(ui, cancel_text).clicked() {
+                out = Some(DialogResult::Confirm { purpose, ok: false });
+            }
+        });
+    });
+    if out.is_none() {
+        if enter && !modal.any_popup_open {
+            return Some(DialogResult::Confirm { purpose, ok: true });
+        }
+        if modal.should_close() {
+            return Some(DialogResult::Confirm { purpose, ok: false });
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// TextInput
+// ---------------------------------------------------------------------------
+
+fn show_text_input(
+    ctx: &egui::Context,
+    title: &str,
+    text: &mut String,
+    error: &mut Option<String>,
+    purpose: TextInputPurpose,
+    focus_pending: &mut bool,
+) -> Option<DialogResult> {
+    let w = 320.0;
+    let mut out: Option<DialogResult> = None;
+    let mut submit = false;
+    let id = Id::new("dialog_text_input");
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(
+            RichText::new(title)
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(8.0);
+        let resp = ui.add(
+            TextEdit::singleline(&mut *text)
+                .id(id)
+                .desired_width(f32::INFINITY)
+                .margin(Margin::symmetric(10, 6))
+                .font(FontId::proportional(14.0)),
+        );
+        if *focus_pending {
+            resp.request_focus();
+            let len = text.chars().count();
+            if let Some(mut st) = egui::widgets::text_edit::TextEditState::load(ctx, id) {
+                st.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                    egui::text::CCursor::new(0),
+                    egui::text::CCursor::new(len),
+                )));
+                st.store(ctx, id);
+            }
+            *focus_pending = false;
+        }
+        if resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+            submit = true;
+        }
+        if let Some(err) = error.as_ref() {
+            ui.add_space(4.0);
+            ui.label(RichText::new(err.as_str()).size(12.0).color(C_INPUT_ERROR));
+        }
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_confirm")).clicked() {
+                submit = true;
+            }
+            if widgets::std_button(ui, s("text_cancel")).clicked() {
+                out = Some(DialogResult::TextInput {
+                    purpose,
+                    value: None,
+                });
+            }
+        });
+    });
+    if out.is_some() {
+        return out;
+    }
+    if submit {
+        let t = text.trim();
+        if t.is_empty() {
+            *error = Some(s("eq_name_cannot_empty").to_owned());
+            *focus_pending = true;
+            return None;
+        }
+        return Some(DialogResult::TextInput {
+            purpose,
+            value: Some(t.to_owned()),
+        });
+    }
+    if modal.should_close() {
+        return Some(DialogResult::TextInput {
+            purpose,
+            value: None,
+        });
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Number
+// ---------------------------------------------------------------------------
+
+#[allow(clippy::too_many_arguments)]
+fn show_number(
+    ctx: &egui::Context,
+    title: &str,
+    text: &mut String,
+    min: f64,
+    max: f64,
+    decimals: u32,
+    error: &mut Option<String>,
+    purpose: NumberPurpose,
+) -> Option<DialogResult> {
+    let w = 320.0;
+    let mut out: Option<DialogResult> = None;
+    let mut submit = false;
+    let id = Id::new("dialog_number_input");
+    let prompt = format!(
+        "请输入{}（{} ~ {}）",
+        title,
+        super::util::fmt_min(min),
+        super::util::fmt_min(max)
+    );
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(RichText::new(prompt.as_str()).size(14.0).color(C_MAIN_TEXT));
+        ui.add_space(6.0);
+        let resp = ui.add(
+            TextEdit::singleline(&mut *text)
+                .id(id)
+                .desired_width(f32::INFINITY)
+                .margin(Margin::symmetric(10, 6))
+                .font(FontId::proportional(14.0)),
+        );
+        if ui.memory(|m| m.focused().is_none()) && !resp.has_focus() {
+            resp.request_focus();
+        }
+        if resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+            submit = true;
+        }
+        if let Some(err) = error.as_ref() {
+            ui.add_space(4.0);
+            ui.label(RichText::new(err.as_str()).size(12.0).color(C_INPUT_ERROR));
+        }
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_confirm")).clicked() {
+                submit = true;
+            }
+            if widgets::std_button(ui, s("text_cancel")).clicked() {
+                out = Some(DialogResult::Number {
+                    purpose,
+                    value: None,
+                });
+            }
+        });
+    });
+    if out.is_some() {
+        return out;
+    }
+    if submit {
+        match text.trim().parse::<f64>() {
+            Ok(v) if v.is_finite() => {
+                let c = v.clamp(min, max);
+                let factor = 10f64.powi(decimals as i32);
+                let rounded = (c * factor).round() / factor;
+                return Some(DialogResult::Number {
+                    purpose,
+                    value: Some(rounded),
+                });
+            }
+            _ => {
+                *error = Some("请输入有效数字".to_owned());
+                return None;
+            }
+        }
+    }
+    if modal.should_close() {
+        return Some(DialogResult::Number {
+            purpose,
+            value: None,
+        });
+    }
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Preset（64 槽 4 列）
+// ---------------------------------------------------------------------------
+
+fn show_preset(
+    ctx: &egui::Context,
+    mode: PresetMode,
+    items: &[Option<PresetItem>],
+    purpose: PresetPurpose,
+) -> Option<DialogResult> {
+    let w = 560.0;
+    let avail_h = ctx.screen_rect().height();
+    let body_h = (480.0_f32 - 126.0).min(avail_h - 160.0).max(120.0);
+    let title = match mode {
+        PresetMode::Load => s("eq_select_title_load"),
+        PresetMode::Save => s("eq_select_title_save"),
+    };
+    let mut out: Option<DialogResult> = None;
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(
+            RichText::new(title)
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(8.0);
+        let cell_w = ((w - 3.0 * 8.0) / 4.0).floor().max(40.0);
+        ScrollArea::vertical()
+            .max_height(body_h)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                egui::Grid::new("preset_grid")
+                    .num_columns(4)
+                    .spacing([8.0, 8.0])
+                    .show(ui, |ui| {
+                        for i in 0..config::EQ_MAX_PRESET_COUNT {
+                            let item = items.get(i).and_then(|o| o.as_ref());
+                            let has = item.map(|it| !it.name.trim().is_empty()).unwrap_or(false);
+                            let label = if has {
+                                format!(
+                                    "{}. {}",
+                                    i + 1,
+                                    item.map(|it| it.name.as_str()).unwrap_or("")
+                                )
+                            } else {
+                                format!("{}. {}", i + 1, s("text_please_select"))
+                            };
+                            let resp = ui.add_sized(
+                                [cell_w, 40.0],
+                                egui::Button::new(RichText::new(label).size(14.0).color(C_MAIN_TEXT)),
+                            );
+                            if resp.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            if resp.clicked() {
+                                match mode {
+                                    PresetMode::Load => {
+                                        if has {
+                                            out = Some(DialogResult::Preset {
+                                                purpose,
+                                                mode,
+                                                slot: i,
+                                                action: PresetAction::Load,
+                                            });
+                                        }
+                                    }
+                                    PresetMode::Save => {
+                                        out = Some(DialogResult::Preset {
+                                            purpose,
+                                            mode,
+                                            slot: i,
+                                            action: PresetAction::Save,
+                                        });
+                                    }
+                                }
+                            }
+                            if resp.secondary_clicked() {
+                                if let Some(it) = item.filter(|_| has) {
+                                    let msg = fmt_args(
+                                        s("eq_config_delete_confirm"),
+                                        &[(i + 1).to_string(), it.name.clone()],
+                                    );
+                                    out = Some(DialogResult::PushDialog(Box::new(Dialog::Confirm {
+                                        title: s("text_delete").to_owned(),
+                                        blocks: vec![Block::P(msg)],
+                                        ok_text: s("text_confirm").to_owned(),
+                                        cancel_text: s("text_cancel").to_owned(),
+                                        danger: true,
+                                        purpose: ConfirmPurpose::DeletePreset { purpose, slot: i },
+                                    })));
+                                }
+                            }
+                            if (i + 1) % 4 == 0 {
+                                ui.end_row();
+                            }
+                        }
+                    });
+            });
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_close")).clicked() {
+                out = Some(DialogResult::Close);
+            }
+        });
+    });
+    if out.is_none() && modal.should_close() {
+        return Some(DialogResult::Close);
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Import
+// ---------------------------------------------------------------------------
+
+fn show_import(
+    ctx: &egui::Context,
+    title: &str,
+    hint: Option<&str>,
+    text: &mut String,
+    error: &mut Option<String>,
+    purpose: ImportPurpose,
+    focus_pending: &mut bool,
+) -> Option<DialogResult> {
+    let w = 560.0;
+    let mut out: Option<DialogResult> = None;
+    let id = Id::new("dialog_import_text");
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(
+            RichText::new(title)
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(6.0);
+        match hint {
+            Some(h) => {
+                let hw = ui.available_width();
+                egui::Frame::new()
+                    .fill(C_IMPORT_HINT_BG)
+                    .corner_radius(CornerRadius::same(4))
+                    .inner_margin(Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.set_width(hw - 16.0);
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(h).size(11.0).color(C_IMPORT_HINT_TEXT),
+                            )
+                            .wrap(),
+                        );
+                    });
+            }
+            None => {
+                ui.label(
+                    RichText::new("粘贴 JSON 文本后点击导入")
+                        .size(12.0)
+                        .color(C_HINT),
+                );
+            }
+        }
+        ui.add_space(6.0);
+        ScrollArea::vertical()
+            .max_height(190.0)
+            .min_scrolled_height(150.0)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let resp = ui.add(
+                    TextEdit::multiline(&mut *text)
+                        .id(id)
+                        .font(FontId::monospace(13.0))
+                        .hint_text("在此粘贴 EQ 文本或 JSON ...")
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(9)
+                        .margin(Margin::symmetric(10, 6)),
+                );
+                if *focus_pending {
+                    resp.request_focus();
+                    *focus_pending = false;
+                }
+            });
+        if let Some(err) = error.as_ref() {
+            ui.add_space(4.0);
+            ui.label(RichText::new(err.as_str()).size(12.0).color(C_INPUT_ERROR));
+        }
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_confirm")).clicked() {
+                let t = text.trim();
+                if t.is_empty() {
+                    *error = Some(s("toast_invalid_clipboard").to_owned());
+                } else {
+                    out = Some(DialogResult::Import {
+                        purpose,
+                        text: t.to_owned(),
+                    });
+                }
+            }
+            if widgets::std_button(ui, s("text_cancel")).clicked() {
+                out = Some(DialogResult::Close);
+            }
+            if widgets::std_button(ui, "从剪贴板粘贴").clicked() {
+                match arboard::Clipboard::new().and_then(|mut c| c.get_text()) {
+                    Ok(t) => {
+                        *text = t;
+                        *error = None;
+                    }
+                    Err(e) => {
+                        crate::logging::log_warn!("读取剪贴板失败: {}", e);
+                    }
+                }
+            }
+        });
+    });
+    if out.is_none() && modal.should_close() {
+        return Some(DialogResult::Close);
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Text（只读 JSON 文本）
+// ---------------------------------------------------------------------------
+
+fn show_text(ctx: &egui::Context, title: &str, text: &str) -> Option<DialogResult> {
+    let w = 560.0;
+    let avail_h = ctx.screen_rect().height();
+    let body_h = (420.0_f32 - 126.0).min(avail_h - 160.0).max(100.0);
+    let mut out: Option<DialogResult> = None;
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(
+            RichText::new(format!("{}（JSON 文本）", title))
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(8.0);
+        let mut buf = text.to_owned();
+        ScrollArea::vertical()
+            .max_height(body_h)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.add(
+                    TextEdit::multiline(&mut buf)
+                        .id(Id::new("dialog_text_ro"))
+                        .font(FontId::monospace(13.0))
+                        .desired_width(f32::INFINITY)
+                        .desired_rows(12),
+                );
+            });
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_close")).clicked() {
+                out = Some(DialogResult::Close);
+            }
+            if widgets::std_button(ui, "复制到剪贴板").clicked() {
+                out = Some(DialogResult::CopyText(text.to_owned()));
+            }
+        });
+    });
+    if out.is_none() && modal.should_close() {
+        return Some(DialogResult::Close);
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Help
+// ---------------------------------------------------------------------------
+
+fn show_help(
+    ctx: &egui::Context,
+    title: &str,
+    content: &str,
+    highlights: &[(String, String)],
+) -> Option<DialogResult> {
+    let w = 620.0;
+    let avail_h = ctx.screen_rect().height();
+    let body_h = (560.0_f32 - 126.0).min(avail_h - 160.0).max(120.0);
+    let mut out: Option<DialogResult> = None;
+    let modal = modal_for().show(ctx, |ui| {
+        ui.set_min_width(w);
+        ui.set_max_width(w);
+        ui.label(
+            RichText::new(title)
+                .size(17.0)
+                .strong()
+                .color(C_HIGHLIGHT_TEXT),
+        );
+        ui.add_space(8.0);
+        ScrollArea::vertical()
+            .max_height(body_h)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let fw = ui.available_width();
+                egui::Frame::new()
+                    .fill(C_CARD)
+                    .corner_radius(CornerRadius::same(6))
+                    .inner_margin(Margin::same(16))
+                    .show(ui, |ui| {
+                        ui.set_width(fw - 32.0);
+                        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
+                        for line in content.split('\n') {
+                            ui.add(
+                                egui::Label::new(RichText::new(line).size(13.0).color(C_MAIN_TEXT))
+                                    .wrap(),
+                            );
+                        }
+                        for (htext, hcolor) in highlights {
+                            ui.add_space(14.0);
+                            let c = highlight_color(hcolor);
+                            for line in htext.split('\n') {
+                                ui.add(
+                                    egui::Label::new(RichText::new(line).size(13.0).color(c))
+                                        .wrap(),
+                                );
+                            }
+                        }
+                    });
+            });
+        ui.add_space(10.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if widgets::std_button(ui, s("text_close")).clicked() {
+                out = Some(DialogResult::Close);
+            }
+        });
+    });
+    if out.is_none() && modal.should_close() {
+        return Some(DialogResult::Close);
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// OpenError（连接失败）
+// ---------------------------------------------------------------------------
+
+fn show_open_error(ctx: &egui::Context, entry: &DeviceEntry, msg: &str) -> Option<DialogResult> {
+    let mut blocks: Vec<Block> = Vec::new();
+    blocks.push(Block::BoldP(format!(
+        "无法打开设备：{}",
+        entry.display_name()
+    )));
+    if entry.vid == config::VENDER_ID_XUAN_RUN {
+        blocks.push(Block::P(
+            "旋润设备的调音通道需要安装 WinUSB 驱动（一次性操作）：".to_owned(),
+        ));
+        blocks.push(Block::Ordered(vec![
+            vec![Inline::t("下载 Zadig（zadig.akeo.ie）")],
+            vec![Inline::t(
+                "插入设备，打开 Zadig 并勾选 Options → List All Devices",
+            )],
+            vec![Inline::t(format!(
+                "在下拉框中选择 VID 为 {} 的设备接口",
+                entry.vid
+            ))],
+            vec![
+                Inline::t("目标驱动选择 "),
+                Inline::b("WinUSB"),
+                Inline::t("，点击 Install Driver"),
+            ],
+            vec![Inline::t("完成后回到本软件重新连接设备")],
+        ]));
+        blocks.push(Block::Colored {
+            color: Color32::from_rgb(0x99, 0x99, 0x99),
+            text: format!("详细信息：{}", msg),
+            size: 13.0,
+        });
+    } else {
+        blocks.push(Block::P(msg.to_owned()));
+        blocks.push(Block::P("请确认：".to_owned()));
+        blocks.push(Block::Bullet(vec![Inline::t(
+            "设备已插入且未被其它调音软件占用",
+        )]));
+        blocks.push(Block::Bullet(vec![Inline::t(
+            "已在 Zadig 中为该设备的 HID 接口安装 WinUSB 驱动",
+        )]));
+    }
+    show_content(ctx, "连接失败", &blocks, 620.0)
+}

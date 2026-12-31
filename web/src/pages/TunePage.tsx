@@ -5,6 +5,7 @@ import ImportPanel from '../components/ImportPanel'
 import FilterPicker from '../components/FilterPicker'
 import EqChart from '../components/EqChart'
 import { TARGETS } from '../data/targets'
+import { capsOf } from '../data/devices'
 import { DB_RANGES, type EqBand } from '../domain/eq'
 import { diffStats } from '../domain/target'
 import { MAX_BANDS, freqLimits, removeBand, replaceBand } from '../domain/eqEdit'
@@ -72,6 +73,18 @@ export default function TunePage({
 
   const target = TARGETS.find(t => t.id === targetId) ?? null
   const stats = target ? diffStats(bands, target) : null
+
+  // 按机型能力决定显示哪些参数控件；未知型号按全能力处理
+  const caps = capsOf(device.model)
+  const volKeys = (['volume', 'mic', 'balance'] as const).filter(key =>
+    key === 'volume' ? true : key === 'mic' ? caps.mic : caps.balance,
+  )
+  const volGroupTitle = caps.balance
+    ? COPY.groupVolumeChannel
+    : caps.mic
+      ? COPY.groupVolumeMic
+      : COPY.groupVolume
+  const hasOutput = caps.filter || caps.gain || caps.led
 
   const statusNode = (key: ParamKey) => {
     const s = status[key]
@@ -275,8 +288,8 @@ export default function TunePage({
           <p className="hint">{COPY.reading}</p>
         ) : (
           <div className="params">
-            <span className="group-title">音量与声道</span>
-            {(['volume', 'mic', 'balance'] as const).map(key => {
+            <span className="group-title">{volGroupTitle}</span>
+            {volKeys.map(key => {
               const r = range(key)
               return (
                 <div className="param" key={key}>
@@ -319,50 +332,56 @@ export default function TunePage({
               )
             })}
 
-            <span className="group-title">输出模式与设备状态</span>
-            <div className="param param-full">
-              <div className="param-top">
-                <span className="param-label">{COPY.param.filter.label}</span>
-                <span className="param-hint">{COPY.param.filter.hint}</span>
-                <div className="spacer" />
-                {statusNode('filter')}
+            <span className="group-title">{hasOutput ? COPY.groupOutput : COPY.groupDevice}</span>
+            {caps.filter && (
+              <div className="param param-full">
+                <div className="param-top">
+                  <span className="param-label">{COPY.param.filter.label}</span>
+                  <span className="param-hint">{COPY.param.filter.hint}</span>
+                  <div className="spacer" />
+                  {statusNode('filter')}
+                </div>
+                <FilterPicker
+                  value={state.filter}
+                  disabled={status.filter?.kind === 'writing'}
+                  onChange={i => apply('filter', i)}
+                />
               </div>
-              <FilterPicker
-                value={state.filter}
-                disabled={status.filter?.kind === 'writing'}
-                onChange={i => apply('filter', i)}
-              />
-            </div>
+            )}
 
-            <div className="param">
-              <div className="param-top">
-                <span className="param-label">{COPY.param.gain.label}</span>
-                {statusNode('gain')}
+            {caps.gain && (
+              <div className="param">
+                <div className="param-top">
+                  <span className="param-label">{COPY.param.gain.label}</span>
+                  {statusNode('gain')}
+                </div>
+                <div className="chips">
+                  {COPY.gainLevels.map((name, i) => (
+                    <button
+                      key={name}
+                      className={`chip ${state.gain === i ? 'on' : ''}`}
+                      aria-pressed={state.gain === i}
+                      onClick={() => apply('gain', i)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                <span className="param-hint">{COPY.param.gain.hint}</span>
               </div>
-              <div className="chips">
-                {COPY.gainLevels.map((name, i) => (
-                  <button
-                    key={name}
-                    className={`chip ${state.gain === i ? 'on' : ''}`}
-                    aria-pressed={state.gain === i}
-                    onClick={() => apply('gain', i)}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
-              <span className="param-hint">{COPY.param.gain.hint}</span>
-            </div>
+            )}
 
-            <div className="param">
-              <div className="param-top">
-                <span className="param-label">{COPY.param.led.label}</span>
+            {caps.led && (
+              <div className="param">
+                <div className="param-top">
+                  <span className="param-label">{COPY.param.led.label}</span>
+                </div>
+                <strong className="param-value small">
+                  {failed.includes('led') ? '—' : state.led ? '开' : '关'}
+                </strong>
+                <span className="param-hint">{COPY.param.led.hint}</span>
               </div>
-              <strong className="param-value small">
-                {failed.includes('led') ? '—' : state.led ? '开' : '关'}
-              </strong>
-              <span className="param-hint">{COPY.param.led.hint}</span>
-            </div>
+            )}
 
             <div className="param">
               <div className="param-top">

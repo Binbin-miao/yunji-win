@@ -1,0 +1,333 @@
+{
+  "version": 1,
+  "descriptors": [
+    {
+      "vid": 12230,
+      "pid": 61691,
+      "protocolId": "vendor_manu_a_v1",
+      "communicationConfig": {
+        "transport": "usb_control",
+        "endpoint": "ep0"
+      },
+      "chipManufacturer": "manu-a",
+      "chipType": "43198",
+      "displayName": "You Got Me",
+      "iconResName": "device_you_got_me",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume"},
+        { "id": "dac_balance" },
+        { "id": "dac_gain" },
+        { "id": "dac_filter" },
+        { "id": "dev_led" },
+        { "id": "dev_depop" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_dac_balance" },
+        { "operationId": "component_dac_gain" },
+        { "operationId": "entry_dac_filter" },
+        { "operationId": "component_dev_led" },
+        { "operationId": "component_dev_depop" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+    {
+      "vid": 12230,
+      "pid": 61692,
+      "protocolId": "vendor_manu_a_v1",
+      "communicationConfig": {
+        "transport": "usb_control",
+        "endpoint": "ep0"
+      },
+      "chipManufacturer": "manu-a",
+      "chipType": "43198",
+      "displayName": "YUNJI43198PRO",
+      "iconResName": "device_yj43198pro",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume"},
+        { "id": "dac_balance" },
+        { "id": "dac_gain" },
+        { "id": "dac_filter" },
+        { "id": "dev_led" },
+        { "id": "dev_depop" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_dac_balance" },
+        { "operationId": "component_dac_gain" },
+        { "operationId": "entry_dac_filter" },
+        { "operationId": "component_dev_led" },
+        { "operationId": "component_dev_depop" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+    {
+      "vid": 12230,
+      "pid": 61693,
+      "protocolId": "vendor_manu_a_v1",
+      "communicationConfig": {
+        "transport": "usb_control",
+        "endpoint": "ep0"
+      },
+      "chipManufacturer": "manu-a",
+      "chipType": "43198",
+      "displayName": "YUNJI43198ULTRA",
+      "iconResName": "device_yj43198ultra",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume"},
+        { "id": "dac_balance" },
+        { "id": "dac_gain" },
+        { "id": "dac_filter" },
+        { "id": "dev_led" },
+        { "id": "dev_depop" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_dac_balance" },
+        { "operationId": "component_dac_gain" },
+        { "operationId": "entry_dac_filter" },
+        { "operationId": "component_dev_led" },
+        { "operationId": "component_dev_depop" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+
+    {
+      "vid": 13058,
+      "pid": 17377,
+      "protocolId": "vendor_manu_b_v1",
+      "communicationConfig": {
+        "transport": "usb_hid_interrupt",
+        "requireInput": true,
+        "requireOutput": true
+      },
+      "chipManufacturer": "manu-b",
+      "chipType": "cb5100",
+      "displayName": "#TEST_DEVICE#",
+      "iconResName": "ic_device_default",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume"},
+        { "id": "adc_volume" },
+        { "id": "dac_balance" },
+        { "id": "dac_gain" },
+        { "id": "dac_filter" },
+        { "id": "dac_eq" },
+        { "id": "dev_led" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_adc_volume" },
+        { "operationId": "component_dac_balance" },
+        { "operationId": "component_dac_gain" },
+        { "operationId": "entry_dac_filter" },
+        { "operationId": "component_dev_led" },
+        { "operationId": "entry_dac_eq_ez" },
+        { "operationId": "entry_dac_eq_pro" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+    {
+      "vid": 13058,
+      "pid": 17388,
+      "protocolId": "vendor_manu_b_v1",
+      "communicationConfig": {
+        "transport": "usb_hid_interrupt",
+        "requireInput": true,
+        "requireOutput": true
+      },
+      "chipManufacturer": "manu-b",
+      "chipType": "cb5100",
+      "displayName": "凌云剑",
+      "iconResName": "device_sky_sword",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume"},
+        { "id": "adc_volume", "params": { "roundHalfDbReadbackUp": true } },
+        { "id": "dac_balance" },
+        { "id": "dac_gain" },
+        { "id": "dac_filter" },
+        { "id": "dac_eq" },
+        { "id": "dev_led" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_adc_volume" },
+        { "operationId": "component_dac_balance" },
+        { "operationId": "component_dac_gain" },
+        { "operationId": "entry_dac_filter" },
+        { "operationId": "component_dev_led" },
+        { "operationId": "entry_dac_eq_ez" },
+        { "operationId": "entry_dac_eq_pro" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+    {
+      "vid": 13058,
+      "pid": 17169,
+      "protocolId": "vendor_manu_b_v1",
+      "communicationConfig": {
+        "transport": "usb_hid_interrupt",
+        "requireInput": true,
+        "requireOutput": true
+      },
+      "chipManufacturer": "manu-b",
+      "chipType": "cb5100",
+      "displayName": "青云剑",
+      "iconResName": "device_azure_cloud_sword",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume"},
+        { "id": "adc_volume" },
+        { "id": "dac_balance" },
+        { "id": "dac_gain" },
+        { "id": "dac_filter" },
+        { "id": "dac_eq" },
+        { "id": "dev_led" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_adc_volume" },
+        { "operationId": "component_dac_balance" },
+        { "operationId": "component_dac_gain" },
+        { "operationId": "entry_dac_filter" },
+        { "operationId": "component_dev_led" },
+        { "operationId": "entry_dac_eq_ez" },
+        { "operationId": "entry_dac_eq_pro" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+    {
+      "vid": 13058,
+      "pid": 4687,
+      "protocolId": "vendor_manu_b_v1",
+      "communicationConfig": {
+        "transport": "usb_hid_interrupt",
+        "requireInput": true,
+        "requireOutput": true
+      },
+      "chipManufacturer": "manu-b",
+      "chipType": "cb1200",
+      "displayName": "Q25",
+      "iconResName": "device_q25",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume" ,
+          "params": {
+          "displayMin": -8,
+          "displayMax": -4,
+          "hardwareMin": -8,
+          "hardwareMax": 4
+        }},
+        { "id": "adc_volume", "params": { "roundHalfDbReadbackUp": true } },
+        { "id": "dac_eq" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_adc_volume" },
+        { "operationId": "entry_dac_eq_ez" },
+        { "operationId": "entry_dac_eq_pro" },
+        { "operationId": "component_dev_info" }
+      ]
+    },
+    {
+      "vid": 13058,
+      "pid": 49685,
+      "protocolId": "vendor_manu_b_v1",
+      "communicationConfig": {
+        "transport": "usb_hid_interrupt",
+        "requireInput": true,
+        "requireOutput": true
+      },
+      "chipManufacturer": "manu-b",
+      "chipType": "cb1200",
+      "displayName": "S03",
+      "iconResName": "device_s03",
+      "sortOrder": 0,
+      "descriptorVersion": 2,
+      "capabilities": [
+        { "id": "dac_volume" ,
+          "params": {
+            "displayMin": -8,
+            "displayMax": -4,
+            "hardwareMin": -8,
+            "hardwareMax": 4
+          }},
+        { "id": "adc_volume", "params": { "roundHalfDbReadbackUp": true } },
+        { "id": "dac_eq" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_adc_volume" },
+        { "operationId": "entry_dac_eq_preset" },
+        { "operationId": "entry_dac_eq_pro" },
+        { "operationId": "component_dev_info" }
+      ],
+      "proEqWorkspaceResetTemplate": {
+        "bands": [
+          { "frequencyHz": 20, "q": 2.2, "gainDb": 2 },
+          { "frequencyHz": 180, "q": 0.75, "gainDb": -8 },
+          { "frequencyHz": 500, "q": 1, "gainDb": -5 },
+          { "frequencyHz": 2000, "q": 2, "gainDb": -6 },
+          { "frequencyHz": 4000, "q": 1.6, "gainDb": 3 },
+          { "frequencyHz": 6000, "q": 6, "gainDb": -10 },
+          { "frequencyHz": 6500, "q": 3.5, "gainDb": -9 },
+          { "frequencyHz": 16000, "q": 3.5, "gainDb": 5 }
+        ]
+      }
+    },
+    {
+      "vid": 13058,
+      "pid": 4678,
+      "protocolId": "vendor_manu_b_v1",
+      "communicationConfig": {
+        "transport": "usb_hid_interrupt",
+        "requireInput": true,
+        "requireOutput": true
+      },
+      "chipManufacturer": "manu-b",
+      "chipType": "cb1200",
+      "displayName": "云中剑",
+      "iconResName": "device_cloud_sword",
+      "sortOrder": 0,
+      "descriptorVersion": 1,
+      "capabilities": [
+        { "id": "dac_volume" ,
+          "params": {
+            "displayMin": -8,
+            "displayMax": -4,
+            "hardwareMin": -8,
+            "hardwareMax": 4
+          }},
+        { "id": "adc_volume" },
+        { "id": "dac_eq" },
+        { "id": "dev_info" }
+      ],
+      "operationEntries": [
+        { "operationId": "component_dac_volume" },
+        { "operationId": "component_adc_volume" },
+        { "operationId": "entry_dac_eq_ez" },
+        { "operationId": "entry_dac_eq_pro" },
+        { "operationId": "component_dev_info" }
+      ]
+    }
+  ]
+}

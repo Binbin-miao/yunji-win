@@ -25,6 +25,14 @@ describe('音量换算', () => {
     expect(volRaw(99, 'cb1200')).toBe(4)
     expect(volRaw(-99, 'cb1200')).toBe(-8)
   })
+
+  it('43198 量程为 0..60，显示值等于原始值', () => {
+    expect(DAC_VOL['43198']).toEqual({ min: 0, max: 60, offset: 0 })
+    expect(volDisplay(30, '43198')).toBe(30)
+    expect(volRaw(99, '43198')).toBe(60)
+    expect(volRaw(-1, '43198')).toBe(0)
+    expect(volBounds('43198')).toEqual({ min: 0, max: 60 })
+  })
 })
 
 describe('其他参数显示', () => {

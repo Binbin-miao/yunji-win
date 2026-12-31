@@ -1,0 +1,100 @@
+{
+  "vendors": [
+    {
+      "id": 12230,
+      "name": "旋润",
+      "products": [
+        {
+          "id": 61691,
+          "name": "You Got Me",
+          "icon": "device_you_got_me",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": []
+        },
+        {
+          "id": 61692,
+          "name": "YUNJI43198PRO",
+          "icon": "device_yj43198pro",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": []
+        },
+        {
+          "id": 61693,
+          "name": "YUNJI43198ULTRA",
+          "icon": "device_yj43198ultra",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": []
+        }
+      ]
+    },
+    {
+      "id": 13058,
+      "name": "TTGK",
+      "products": [
+        {
+          "id": 17377,
+          "name": "#TEST_DEVICE#",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": [
+            "cb5100"
+          ],
+          "icon": "ic_device_placeholder"
+        },
+        {
+          "id": 17388,
+          "name": "凌云剑",
+          "icon": "device_sky_sword",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": [
+            "cb5100"
+          ]
+        },
+        {
+          "id": 17169,
+          "name": "青云剑",
+          "icon": "device_azure_cloud_sword",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": [
+            "cb5100"
+          ]
+        },
+        {
+          "id": 4687,
+          "name": "Q25",
+          "icon": "device_q25",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": [
+            "cb1200"
+          ]
+        },
+        {
+          "id": 49685,
+          "name": "S03",
+          "icon": "device_s03",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": [
+            "cb1200"
+          ]
+        },
+        {
+          "id": 4678,
+          "name": "云中剑",
+          "icon": "device_cloud_sword",
+          "infoPath": "",
+          "isValid": true,
+          "additionalInfo": [
+            "cb1200"
+          ]
+        }
+      ]
+    }
+  ]
+}

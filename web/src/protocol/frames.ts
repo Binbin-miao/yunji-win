@@ -45,7 +45,7 @@ export function writeFrame(cmd: number, payload: number[]): number[] {
 }
 
 /** 音量写入帧：01 03 02 <lo> <hi>（值 = level × 256）
- *  量程随芯片不同（cb5100 −60..0 / cb1200 −8..4），由 domain/params 的 volRaw 负责钳制 */
+ *  量程随芯片不同（cb5100 −60..0 / cb1200 −8..4 / 43198 0..60），由 domain/params 的 volRaw 负责钳制 */
 export const volumeWriteFrame = (raw: number): number[] =>
   writeFrame(CMD.volume, i16le(Math.trunc(raw) * 256))
 
@@ -92,4 +92,22 @@ export function isResponseFor(data: Uint8Array, cmd: number): boolean {
 export const le16 = (b: Uint8Array, i: number): number => {
   const v = b[i] | (b[i + 1] << 8)
   return v & 0x8000 ? v - 0x10000 : v
+}
+
+/**
+ * 麦克风回读值解码（与安卓 2.1、Rust 桌面版一致）。
+ *
+ * 设备回读为 i16，单位 1/256 dB。部分机型（roundHalfUp 为真）在半档时
+ * 低字节恰为 0x80，需要向上取整一档；其余情况一律向下取整：
+ * - raw16 在 [−30×256, 30×256] 内、且低字节为 0x80、且该机型 roundHalfUp 为真：
+ *   结果 = (raw16 >> 8) + 1
+ * - 其余：结果 = Math.floor(raw16 / 256)
+ */
+export function decodeMicRaw(raw16: number, roundHalfUp: boolean): number {
+  const HALF_LOW_BYTE = 0x80
+  const RANGE = 30 * 256
+  if (roundHalfUp && raw16 >= -RANGE && raw16 <= RANGE && (raw16 & 0xff) === HALF_LOW_BYTE) {
+    return (raw16 >> 8) + 1
+  }
+  return Math.floor(raw16 / 256)
 }
