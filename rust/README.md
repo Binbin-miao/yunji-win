@@ -146,7 +146,7 @@ cargo build --release
 
 仓库内置 `.cargo/config.toml`，为 `x86_64-pc-windows-msvc` 开启 `-C target-feature=+crt-static`：exe 静态链接 C 运行库，不依赖 `VCRUNTIME140.dll`，拷到没装 VC++ 运行库的 Windows 10/11 也能直接运行（v2.0.0 发布版约 9.4 MB）。
 
-当前基线（v2.0.0）：`cargo build` 0 警告；`cargo test --lib` 390 项全部通过；`--smoke` 75/75 通过。
+当前基线（v2.0.0）：`cargo build` 0 警告；`cargo test --lib` 393 项全部通过；`--smoke` 75/75 通过。
 
 ### 运行
 
@@ -361,4 +361,4 @@ rust/
   - 设备页：操作行使用自研线性图标（`icons/ic_op_*.png`）与中文标题（音量增益 / 麦克风音量 / 音量平衡 / 高增益 / LED / 防插拔噪音 / 滤波器 / 金耳朵调音 / 大师专业调音 / 厂商预设 / 调音数据库）。
   - 返回按钮使用 `ic_back.png`；关于页使用自研 Logo（`icons/logo_yunji_launch_light.png`）与「版权所有 云姬®」。
   - 滤波器页补齐 5 档频响示意小图（`icons/pic_filter_mode1..5.png`）。
-- **验证基线**：`cargo test --lib` 390 通过；`cargo build` / `cargo build --release` 0 警告；`YunjiSettings.exe --smoke` 75/75 通过。
+- **验证基线**：`cargo test --lib` 393 通过；`cargo build` / `cargo build --release` 0 警告；`YunjiSettings.exe --smoke` 75/75 通过。

@@ -73,7 +73,8 @@ pub fn big_action_w(ui: &mut Ui, text: &str, width: f32, enabled: bool) -> egui:
     ui.add_enabled(
         enabled,
         egui::Button::new(egui::RichText::new(text).size(15.0).color(color))
-            .min_size(egui::vec2(width, 38.0)),
+            .min_size(egui::vec2(width, 38.0))
+            .wrap_mode(egui::TextWrapMode::Extend),
     )
 }
 

@@ -388,14 +388,18 @@ pub fn scan_error_banner(ui: &mut Ui, text: &str) {
 
 /// 标准按钮（白底 / 1px 灰边 / 圆角 8 / 内边距 (14,6) / 14px）。
 pub fn std_button(ui: &mut Ui, text: &str) -> Response {
-    ui.add(egui::Button::new(RichText::new(text).size(14.0).color(C_MAIN_TEXT)))
+    ui.add(
+        egui::Button::new(RichText::new(text).size(14.0).color(C_MAIN_TEXT))
+            .wrap_mode(egui::TextWrapMode::Extend),
+    )
 }
 
 /// 指定宽度的标准按钮。
 pub fn std_button_w(ui: &mut Ui, text: &str, width: f32) -> Response {
     ui.add_sized(
         vec2(width, 30.0),
-        egui::Button::new(RichText::new(text).size(14.0).color(C_MAIN_TEXT)),
+        egui::Button::new(RichText::new(text).size(14.0).color(C_MAIN_TEXT))
+            .wrap_mode(egui::TextWrapMode::Extend),
     )
 }
 
@@ -404,7 +408,8 @@ pub fn big_button(ui: &mut Ui, text: &str) -> Response {
     let w = ui.available_width();
     ui.add_sized(
         vec2(w, 38.0),
-        egui::Button::new(RichText::new(text).size(15.0).color(C_MAIN_TEXT)),
+        egui::Button::new(RichText::new(text).size(15.0).color(C_MAIN_TEXT))
+            .wrap_mode(egui::TextWrapMode::Extend),
     )
 }
 
@@ -412,7 +417,8 @@ pub fn big_button(ui: &mut Ui, text: &str) -> Response {
 pub fn big_button_w(ui: &mut Ui, text: &str, width: f32) -> Response {
     ui.add_sized(
         vec2(width, 38.0),
-        egui::Button::new(RichText::new(text).size(15.0).color(C_MAIN_TEXT)),
+        egui::Button::new(RichText::new(text).size(15.0).color(C_MAIN_TEXT))
+            .wrap_mode(egui::TextWrapMode::Extend),
     )
 }
 
@@ -423,7 +429,10 @@ pub fn big_button_styled(ui: &mut Ui, text: &str, color: Color32, strong: bool) 
     if strong {
         rt = rt.strong();
     }
-    ui.add_sized(vec2(w, 38.0), egui::Button::new(rt))
+    ui.add_sized(
+        vec2(w, 38.0),
+        egui::Button::new(rt).wrap_mode(egui::TextWrapMode::Extend),
+    )
 }
 
 /// 强调按钮（主色底白字，圆角 8，内边距 (18,8)）。

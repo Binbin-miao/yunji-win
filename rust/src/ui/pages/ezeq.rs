@@ -355,7 +355,8 @@ impl EzeqPage {
                         for (k, label) in labels.iter().enumerate() {
                             let resp = ui.add_sized(
                                 vec2(right_w, 34.0),
-                                egui::Button::new(RichText::new(*label).size(14.0).color(C_MAIN_TEXT)),
+                                egui::Button::new(RichText::new(*label).size(14.0).color(C_MAIN_TEXT))
+                                    .wrap_mode(egui::TextWrapMode::Extend),
                             );
                             if resp.clicked() {
                                 match k {

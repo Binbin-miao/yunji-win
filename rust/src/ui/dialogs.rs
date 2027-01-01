@@ -5,7 +5,7 @@
 
 use eframe::egui::{
     self, Align, Color32, CornerRadius, FontId, Id, Key, Layout, Margin, RichText, ScrollArea,
-    TextEdit,
+    Stroke, TextEdit,
 };
 
 use super::rich::{self, Block, Inline};
@@ -259,8 +259,52 @@ fn highlight_color(spec: &str) -> Color32 {
     parse_hex_color(spec, Color32::from_rgb(0xff, 0x00, 0x00))
 }
 
+// ---------------------------------------------------------------------------
+// 弹窗外观与自适应尺寸
+// ---------------------------------------------------------------------------
+
+/// 弹窗内容区四周内边距。
+const DIALOG_PAD: f32 = 16.0;
+/// 弹窗与窗口左右边缘的最小间距（每侧）。
+const DIALOG_SCREEN_MARGIN: f32 = 12.0;
+/// 除滚动内容区外的纵向固定占用：上下内边距 32 + 标题约 26 + 标题下间距 8 + 底部间距 10 + 按钮 32。
+const DIALOG_CHROME_H: f32 = DIALOG_PAD * 2.0 + 26.0 + 8.0 + 10.0 + 32.0;
+
+/// 弹窗内容区宽度：取期望宽度与「窗口宽度 − 两侧留白 − 两侧内边距」的较小值。
+///
+/// 窗口默认 500 宽、最小 420 宽，若弹窗按固定大宽度（560/580/620）绘制会被窗口裁切，
+/// 因此所有弹窗都必须经此函数收敛到窗口内。
+fn dialog_inner_width(screen_w: f32, desired: f32) -> f32 {
+    let max_outer = (screen_w - 2.0 * DIALOG_SCREEN_MARGIN).max(2.0 * DIALOG_PAD + 160.0);
+    desired.min(max_outer - 2.0 * DIALOG_PAD).max(160.0)
+}
+
+/// 滚动内容区最大高度：不超过弹窗期望总高，也不超出窗口可视高度。
+fn dialog_body_height(screen_h: f32, desired_total: f32) -> f32 {
+    (desired_total - DIALOG_CHROME_H)
+        .min(screen_h - DIALOG_CHROME_H - 2.0 * DIALOG_SCREEN_MARGIN)
+        .max(80.0)
+}
+
+/// 统一弹窗外框：白底、12 圆角、1px 灰边、16 内边距与柔和阴影。
+fn modal_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(C_CARD)
+        .stroke(Stroke::new(1.0_f32, C_DIVIDER))
+        .corner_radius(CornerRadius::same(12))
+        .inner_margin(Margin::same(DIALOG_PAD as i8))
+        .shadow(egui::epaint::Shadow {
+            offset: [0, 6],
+            blur: 24,
+            spread: 0,
+            color: Color32::from_black_alpha(56),
+        })
+}
+
 fn modal_for() -> egui::Modal {
-    egui::Modal::new(Id::new("dialog")).backdrop_color(Color32::from_black_alpha(90))
+    egui::Modal::new(Id::new("dialog"))
+        .backdrop_color(Color32::from_black_alpha(90))
+        .frame(modal_frame())
 }
 
 // ---------------------------------------------------------------------------
@@ -389,20 +433,21 @@ fn policy_blocks() -> Vec<Block> {
 }
 
 fn show_policy(ctx: &egui::Context) -> Option<DialogResult> {
-    let w = 580.0;
-    let avail_h = ctx.screen_rect().height();
-    let body_h = (420.0_f32 - 122.0).min(avail_h - 160.0).max(120.0);
+    let screen = ctx.screen_rect();
+    let w = dialog_inner_width(screen.width(), 560.0);
+    let body_h = dialog_body_height(screen.height(), 470.0);
     let mut out: Option<DialogResult> = None;
     let blocks = policy_blocks();
     // 不可 Esc / 点遮罩关闭：忽略 should_close()
     let _ = egui::Modal::new(Id::new("dialog"))
         .backdrop_color(Color32::from_black_alpha(120))
+        .frame(modal_frame())
         .show(ctx, |ui| {
             ui.set_min_width(w);
             ui.set_max_width(w);
             ScrollArea::vertical()
                 .max_height(body_h)
-                .auto_shrink([false, false])
+                .auto_shrink([false, true])
                 .show(ui, |ui| {
                     if let Some(url) = rich::blocks_ui(ui, &blocks) {
                         out = Some(DialogResult::OpenUrl(url));
@@ -426,12 +471,13 @@ fn show_policy(ctx: &egui::Context) -> Option<DialogResult> {
 // ---------------------------------------------------------------------------
 
 fn show_content(ctx: &egui::Context, title: &str, blocks: &[Block], width: f32) -> Option<DialogResult> {
-    let avail_h = ctx.screen_rect().height();
-    let body_h = (560.0_f32 - 112.0).min(avail_h - 150.0).max(100.0);
+    let screen = ctx.screen_rect();
+    let content_w = dialog_inner_width(screen.width(), width);
+    let body_h = dialog_body_height(screen.height(), 560.0);
     let mut out: Option<DialogResult> = None;
     let modal = modal_for().show(ctx, |ui| {
-        ui.set_min_width(width);
-        ui.set_max_width(width);
+        ui.set_min_width(content_w);
+        ui.set_max_width(content_w);
         ui.label(
             RichText::new(title)
                 .size(17.0)
@@ -441,7 +487,7 @@ fn show_content(ctx: &egui::Context, title: &str, blocks: &[Block], width: f32) 
         ui.add_space(8.0);
         ScrollArea::vertical()
             .max_height(body_h)
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 if let Some(url) = rich::blocks_ui(ui, blocks) {
                     out = Some(DialogResult::OpenUrl(url));
@@ -474,9 +520,9 @@ fn show_confirm(
     danger: bool,
     purpose: ConfirmPurpose,
 ) -> Option<DialogResult> {
-    let w = 360.0;
-    let avail_h = ctx.screen_rect().height();
-    let body_h = (avail_h - 220.0).clamp(60.0, 320.0);
+    let screen = ctx.screen_rect();
+    let w = dialog_inner_width(screen.width(), 360.0);
+    let body_h = dialog_body_height(screen.height(), 420.0).clamp(48.0, 320.0);
     let mut out: Option<DialogResult> = None;
     let enter = ctx.input(|i| i.key_pressed(Key::Enter));
     let modal = modal_for().show(ctx, |ui| {
@@ -491,7 +537,7 @@ fn show_confirm(
         ui.add_space(8.0);
         ScrollArea::vertical()
             .max_height(body_h)
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 if let Some(url) = rich::blocks_ui(ui, blocks) {
                     out = Some(DialogResult::OpenUrl(url));
@@ -502,7 +548,7 @@ fn show_confirm(
             let ok_resp = if danger {
                 ui.add(egui::Button::new(
                     RichText::new(ok_text).size(14.0).color(C_DANGER),
-                ))
+                ).wrap_mode(egui::TextWrapMode::Extend))
             } else {
                 widgets::std_button(ui, ok_text)
             };
@@ -537,7 +583,7 @@ fn show_text_input(
     purpose: TextInputPurpose,
     focus_pending: &mut bool,
 ) -> Option<DialogResult> {
-    let w = 320.0;
+    let w = dialog_inner_width(ctx.screen_rect().width(), 320.0);
     let mut out: Option<DialogResult> = None;
     let mut submit = false;
     let id = Id::new("dialog_text_input");
@@ -629,7 +675,7 @@ fn show_number(
     error: &mut Option<String>,
     purpose: NumberPurpose,
 ) -> Option<DialogResult> {
-    let w = 320.0;
+    let w = dialog_inner_width(ctx.screen_rect().width(), 320.0);
     let mut out: Option<DialogResult> = None;
     let mut submit = false;
     let id = Id::new("dialog_number_input");
@@ -713,9 +759,9 @@ fn show_preset(
     items: &[Option<PresetItem>],
     purpose: PresetPurpose,
 ) -> Option<DialogResult> {
-    let w = 560.0;
-    let avail_h = ctx.screen_rect().height();
-    let body_h = (480.0_f32 - 126.0).min(avail_h - 160.0).max(120.0);
+    let screen = ctx.screen_rect();
+    let w = dialog_inner_width(screen.width(), 520.0);
+    let body_h = dialog_body_height(screen.height(), 520.0);
     let title = match mode {
         PresetMode::Load => s("eq_select_title_load"),
         PresetMode::Save => s("eq_select_title_save"),
@@ -731,78 +777,94 @@ fn show_preset(
                 .color(C_HIGHLIGHT_TEXT),
         );
         ui.add_space(8.0);
-        let cell_w = ((w - 3.0 * 8.0) / 4.0).floor().max(40.0);
-        ScrollArea::vertical()
-            .max_height(body_h)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                egui::Grid::new("preset_grid")
-                    .num_columns(4)
-                    .spacing([8.0, 8.0])
-                    .show(ui, |ui| {
-                        for i in 0..config::EQ_MAX_PRESET_COUNT {
-                            let item = items.get(i).and_then(|o| o.as_ref());
-                            let has = item.map(|it| !it.name.trim().is_empty()).unwrap_or(false);
-                            let label = if has {
-                                format!(
-                                    "{}. {}",
-                                    i + 1,
-                                    item.map(|it| it.name.as_str()).unwrap_or("")
-                                )
-                            } else {
-                                format!("{}. {}", i + 1, s("text_please_select"))
-                            };
-                            let resp = ui.add_sized(
-                                [cell_w, 40.0],
-                                egui::Button::new(RichText::new(label).size(14.0).color(C_MAIN_TEXT)),
-                            );
-                            if resp.hovered() {
-                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                            }
-                            if resp.clicked() {
-                                match mode {
-                                    PresetMode::Load => {
-                                        if has {
+        // 槽位按钮：4 列等宽；按内容区实际宽度自适应，窄窗口也不溢出。
+        // 按钮内边距改小（6px）以容纳「12. 请选择」，过长名称用省略号截断，绝不换行。
+        ui.scope(|ui| {
+            ui.spacing_mut().button_padding = egui::vec2(6.0, 6.0);
+            ScrollArea::vertical()
+                .max_height(body_h)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    let gap = 8.0;
+                    // 额外预留 4px：滚动条淡入动画期间网格不贴边。
+                    let avail = (ui.available_width() - 4.0).max(120.0);
+                    let cell_w = ((avail - 3.0 * gap) / 4.0).floor().max(48.0);
+                    egui::Grid::new("preset_grid")
+                        .num_columns(4)
+                        .spacing([gap, gap])
+                        .min_col_width(cell_w)
+                        .show(ui, |ui| {
+                            for i in 0..config::EQ_MAX_PRESET_COUNT {
+                                let item = items.get(i).and_then(|o| o.as_ref());
+                                let has = item.map(|it| !it.name.trim().is_empty()).unwrap_or(false);
+                                let selectable = has || mode == PresetMode::Save;
+                                let label = if has {
+                                    format!(
+                                        "{}. {}",
+                                        i + 1,
+                                        item.map(|it| it.name.as_str()).unwrap_or("")
+                                    )
+                                } else {
+                                    format!("{}. {}", i + 1, s("text_please_select"))
+                                };
+                                let color = if selectable { C_MAIN_TEXT } else { C_SECONDARY_TEXT };
+                                let resp = ui
+                                    .add_enabled_ui(selectable, |ui| {
+                                        ui.add_sized(
+                                            [cell_w, 40.0],
+                                            egui::Button::new(RichText::new(label).size(14.0).color(color))
+                                                .wrap_mode(egui::TextWrapMode::Truncate),
+                                        )
+                                    })
+                                    .inner;
+                                if selectable && resp.hovered() {
+                                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                }
+                                if resp.clicked() {
+                                    match mode {
+                                        PresetMode::Load => {
+                                            if has {
+                                                out = Some(DialogResult::Preset {
+                                                    purpose,
+                                                    mode,
+                                                    slot: i,
+                                                    action: PresetAction::Load,
+                                                });
+                                            }
+                                        }
+                                        PresetMode::Save => {
                                             out = Some(DialogResult::Preset {
                                                 purpose,
                                                 mode,
                                                 slot: i,
-                                                action: PresetAction::Load,
+                                                action: PresetAction::Save,
                                             });
                                         }
                                     }
-                                    PresetMode::Save => {
-                                        out = Some(DialogResult::Preset {
-                                            purpose,
-                                            mode,
-                                            slot: i,
-                                            action: PresetAction::Save,
-                                        });
+                                }
+                                if resp.secondary_clicked() {
+                                    if let Some(it) = item.filter(|_| has) {
+                                        let msg = fmt_args(
+                                            s("eq_config_delete_confirm"),
+                                            &[(i + 1).to_string(), it.name.clone()],
+                                        );
+                                        out = Some(DialogResult::PushDialog(Box::new(Dialog::Confirm {
+                                            title: s("text_delete").to_owned(),
+                                            blocks: vec![Block::P(msg)],
+                                            ok_text: s("text_confirm").to_owned(),
+                                            cancel_text: s("text_cancel").to_owned(),
+                                            danger: true,
+                                            purpose: ConfirmPurpose::DeletePreset { purpose, slot: i },
+                                        })));
                                     }
                                 }
-                            }
-                            if resp.secondary_clicked() {
-                                if let Some(it) = item.filter(|_| has) {
-                                    let msg = fmt_args(
-                                        s("eq_config_delete_confirm"),
-                                        &[(i + 1).to_string(), it.name.clone()],
-                                    );
-                                    out = Some(DialogResult::PushDialog(Box::new(Dialog::Confirm {
-                                        title: s("text_delete").to_owned(),
-                                        blocks: vec![Block::P(msg)],
-                                        ok_text: s("text_confirm").to_owned(),
-                                        cancel_text: s("text_cancel").to_owned(),
-                                        danger: true,
-                                        purpose: ConfirmPurpose::DeletePreset { purpose, slot: i },
-                                    })));
+                                if (i + 1) % 4 == 0 {
+                                    ui.end_row();
                                 }
                             }
-                            if (i + 1) % 4 == 0 {
-                                ui.end_row();
-                            }
-                        }
-                    });
-            });
+                        });
+                });
+        });
         ui.add_space(10.0);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if widgets::std_button(ui, s("text_close")).clicked() {
@@ -829,7 +891,7 @@ fn show_import(
     purpose: ImportPurpose,
     focus_pending: &mut bool,
 ) -> Option<DialogResult> {
-    let w = 560.0;
+    let w = dialog_inner_width(ctx.screen_rect().width(), 560.0);
     let mut out: Option<DialogResult> = None;
     let id = Id::new("dialog_import_text");
     let modal = modal_for().show(ctx, |ui| {
@@ -931,9 +993,9 @@ fn show_import(
 // ---------------------------------------------------------------------------
 
 fn show_text(ctx: &egui::Context, title: &str, text: &str) -> Option<DialogResult> {
-    let w = 560.0;
-    let avail_h = ctx.screen_rect().height();
-    let body_h = (420.0_f32 - 126.0).min(avail_h - 160.0).max(100.0);
+    let screen = ctx.screen_rect();
+    let w = dialog_inner_width(screen.width(), 560.0);
+    let body_h = dialog_body_height(screen.height(), 460.0);
     let mut out: Option<DialogResult> = None;
     let modal = modal_for().show(ctx, |ui| {
         ui.set_min_width(w);
@@ -948,7 +1010,7 @@ fn show_text(ctx: &egui::Context, title: &str, text: &str) -> Option<DialogResul
         let mut buf = text.to_owned();
         ScrollArea::vertical()
             .max_height(body_h)
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.add(
                     TextEdit::multiline(&mut buf)
@@ -984,9 +1046,9 @@ fn show_help(
     content: &str,
     highlights: &[(String, String)],
 ) -> Option<DialogResult> {
-    let w = 620.0;
-    let avail_h = ctx.screen_rect().height();
-    let body_h = (560.0_f32 - 126.0).min(avail_h - 160.0).max(120.0);
+    let screen = ctx.screen_rect();
+    let w = dialog_inner_width(screen.width(), 620.0);
+    let body_h = dialog_body_height(screen.height(), 560.0);
     let mut out: Option<DialogResult> = None;
     let modal = modal_for().show(ctx, |ui| {
         ui.set_min_width(w);
@@ -1000,7 +1062,7 @@ fn show_help(
         ui.add_space(8.0);
         ScrollArea::vertical()
             .max_height(body_h)
-            .auto_shrink([false, false])
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 let fw = ui.available_width();
                 egui::Frame::new()
@@ -1087,4 +1149,102 @@ fn show_open_error(ctx: &egui::Context, entry: &DeviceEntry, msg: &str) -> Optio
         )]));
     }
     show_content(ctx, "连接失败", &blocks, 620.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dialog_width_always_fits_window() {
+        // 默认窗口宽 500：期望 560/580/620 的弹窗都收敛到 444，外框 476 留在窗口内（两侧各 12）。
+        for desired in [520.0, 560.0, 580.0, 620.0] {
+            let inner = dialog_inner_width(500.0, desired);
+            assert_eq!(inner, 444.0);
+            assert!(inner + 2.0 * DIALOG_PAD + 2.0 * DIALOG_SCREEN_MARGIN <= 500.0 + 1e-3);
+        }
+        // 最小窗口宽 420：仍完整落在窗口内。
+        let inner_min = dialog_inner_width(420.0, 560.0);
+        assert_eq!(inner_min, 364.0);
+        assert!(inner_min + 2.0 * DIALOG_PAD <= 420.0);
+        // 窄弹窗（360/320）保持原宽度，不被无谓压缩。
+        assert_eq!(dialog_inner_width(500.0, 360.0), 360.0);
+        assert_eq!(dialog_inner_width(420.0, 320.0), 320.0);
+        // 窗口极窄时不低于下限，避免计算出 0 或负宽度。
+        assert!(dialog_inner_width(100.0, 560.0) >= 160.0);
+    }
+
+    #[test]
+    fn dialog_body_height_respects_screen() {
+        // 840 高窗口：520 总高的弹窗内容区为 520 - 108 = 412。
+        assert_eq!(dialog_body_height(840.0, 520.0), 412.0);
+        assert_eq!(dialog_body_height(640.0, 520.0), 412.0);
+        // 矮窗口（< 期望总高）：内容区随窗口收缩，保证弹窗总高不超出窗口。
+        let body = dialog_body_height(300.0, 560.0);
+        assert!(body >= 80.0);
+        assert!(body + DIALOG_CHROME_H <= 300.0 - 2.0 * DIALOG_SCREEN_MARGIN + 1e-3);
+    }
+
+    #[test]
+    fn all_dialogs_render_at_default_and_min_window_sizes() {
+        use crate::ui::theme;
+
+        let items: Vec<Option<PresetItem>> = (0..config::EQ_MAX_PRESET_COUNT)
+            .map(|i| (i < 3).then(|| PresetItem { name: format!("测试预设{}", i + 1) }))
+            .collect();
+        // 默认 500×840 与最小 420×640 两种窗口下，所有弹窗都能完成多帧渲染而不 panic。
+        for (sw, sh) in [(500.0_f32, 840.0_f32), (420.0, 640.0)] {
+            let ctx = egui::Context::default();
+            theme::apply(&ctx);
+            let mut list = vec![
+                Dialog::Policy,
+                Dialog::content("标题", vec![Block::P("正文".to_owned())]),
+                Dialog::Confirm {
+                    title: "确认".to_owned(),
+                    blocks: vec![Block::P("确定吗？".to_owned())],
+                    ok_text: "确认".to_owned(),
+                    cancel_text: "取消".to_owned(),
+                    danger: true,
+                    purpose: ConfirmPurpose::None,
+                },
+                Dialog::text_input("名称", "新预设", TextInputPurpose::ProEqPresetName { slot: 0 }),
+                Dialog::number("Q 值", 1.41, 0.1, 20.0, 3, NumberPurpose::ProEqQ(0)),
+                Dialog::Preset {
+                    mode: PresetMode::Load,
+                    items: items.clone(),
+                    purpose: PresetPurpose::ProEq,
+                },
+                Dialog::Preset {
+                    mode: PresetMode::Save,
+                    items: items.clone(),
+                    purpose: PresetPurpose::Ezeq,
+                },
+                Dialog::import(Some("导入提示".to_owned()), ImportPurpose::ProEq),
+                Dialog::text("导出 EQ", "{\"bands\":[]}"),
+                Dialog::Help {
+                    title: "帮助".to_owned(),
+                    content: "第一行\n第二行".to_owned(),
+                    highlights: vec![("重点".to_owned(), "#DA3333".to_owned())],
+                },
+                Dialog::OpenError {
+                    entry: DeviceEntry::default(),
+                    msg: "打不开".to_owned(),
+                },
+            ];
+            for d in &mut list {
+                for _ in 0..3 {
+                    let raw = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(
+                            egui::Pos2::ZERO,
+                            egui::vec2(sw, sh),
+                        )),
+                        ..Default::default()
+                    };
+                    let _ = ctx.run(raw, |ctx| {
+                        let _ = show(ctx, d);
+                    });
+                }
+            }
+        }
+    }
 }

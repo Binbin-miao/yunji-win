@@ -84,8 +84,9 @@ fn apply_to_style(style: &mut egui::Style) {
     v.faint_bg_color = C_SECONDARY_BG;
     v.code_bg_color = C_SECONDARY_BG;
     v.hyperlink_color = C_LINK;
-    v.selection.bg_fill = C_ACCENT;
-    v.selection.stroke = Stroke::NONE;
+    // 文本选区：浅蓝底保证深色文字可读；selection.stroke 同时用作输入框聚焦边框色。
+    v.selection.bg_fill = Color32::from_rgb(0xb8, 0xd4, 0xff);
+    v.selection.stroke = Stroke::new(1.0_f32, C_ACCENT);
     v.slider_trailing_fill = true;
     v.indent_has_left_vline = false;
 
@@ -233,5 +234,8 @@ mod tests {
         assert_eq!(style.visuals.panel_fill, C_MAIN_BG);
         let dark = ctx.style_of(Theme::Dark);
         assert_eq!(dark.visuals.panel_fill, C_MAIN_BG);
+        // 文本选区必须是浅底深字（选中文本沿用深色字），且输入框聚焦描边非空
+        assert!(style.visuals.selection.bg_fill.r() > 150);
+        assert!(style.visuals.selection.stroke.width > 0.0);
     }
 }

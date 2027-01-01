@@ -146,7 +146,8 @@ fn license_card(ui: &mut Ui, acts: &mut Vec<Action>) {
             ui.spacing_mut().item_spacing.x = 8.0;
             let r1 = ui.add_sized(
                 vec2(bw, 30.0),
-                egui::Button::new(RichText::new("开源许可证 (MIT)").size(14.0).color(C_MAIN_TEXT)),
+                egui::Button::new(RichText::new("开源许可证 (MIT)").size(14.0).color(C_MAIN_TEXT))
+                    .wrap_mode(egui::TextWrapMode::Extend),
             );
             if r1.clicked() {
                 acts.push(Action::PushDialog(Box::new(Dialog::content(
@@ -156,7 +157,8 @@ fn license_card(ui: &mut Ui, acts: &mut Vec<Action>) {
             }
             let r2 = ui.add_sized(
                 vec2(bw, 30.0),
-                egui::Button::new(RichText::new("免责与版权声明").size(14.0).color(C_MAIN_TEXT)),
+                egui::Button::new(RichText::new("免责与版权声明").size(14.0).color(C_MAIN_TEXT))
+                    .wrap_mode(egui::TextWrapMode::Extend),
             );
             if r2.clicked() {
                 acts.push(Action::PushDialog(Box::new(Dialog::content(
